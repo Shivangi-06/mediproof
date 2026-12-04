@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediProof · Product Integrity Console</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="console">
+  <nav class="side"><span>&#128737;</span><span title="Dashboard">&#9638;</span><span title="Cases">&#128196;</span><span title="Team">&#128101;</span></nav>
+  <main class="main">
+    <div class="topbar">
+      <h1>Product Integrity Console</h1>
+      <a href="/" class="pill" style="background:var(--light);color:var(--navy);text-decoration:none">Open field app</a>
+      <span class="pill" id="modelPill" style="background:var(--navy);color:#fff">Gemini Live</span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><b id="kScans">0</b><span>Packs checked</span></div>
+      <div class="kpi"><b id="kSuspect" style="color:var(--red)">0</b><span>Suspects</span></div>
+      <div class="kpi"><b id="kAuto">–</b><span>Automation rate</span></div>
+      <div class="kpi"><b id="kLat">–</b><span>Avg voice response</span></div>
+      <div class="kpi"><b id="kVerify">–</b><span>Avg verification</span></div>
+      <div class="kpi"><b id="kCost">–</b><span>Est. cost per scan</span></div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Cases <span class="pill" id="awaiting" style="background:var(--amber-l);color:var(--amber)"></span></h2>
+          <div id="cases"><div class="status">No cases yet.</div></div>
+        </div>
+        <div class="card">
+          <h2>Human review queue</h2>
+          <div id="reviews"><div class="status">Empty.</div></div>
+        </div>
+        <div class="card">
+          <h2>Quick check without voice</h2>
+          <div class="quick">
+            <button class="btn-ghost" data-p='{"product_name":"Oncavia","lot":"OX2291","serial":"A7K9P2M4","expiry":"09/27","city":"Aminabad, Lucknow"}'>Genuine pack</button>
+            <button class="btn-ghost" data-p='{"product_name":"Oncavia","lot":"OX2291","serial":"5H7Q88K2","expiry":"09/27","city":"Aminabad, Lucknow"}'>Copied serial</button>
+            <button class="btn-ghost" data-p='{"product_name":"Oncavia","lot":"OX2219","serial":"B3N8Q1R6","expiry":"07/27","city":"Aminabad, Lucknow"}'>Export lot</button>
+            <button class="btn-ghost" data-p='{"raw_code":"(01)08901234567011(17)270930(10)OX2291(21)A7K9P2M4","city":"Aminabad, Lucknow"}'>Bad GTIN check digit</button>
+            <button class="btn-ghost" data-p='{"product_name":"Oncavia","lot":"OX22","serial":"","read_confidence":"low","city":"Aminabad, Lucknow"}'>Blurry read</button>
+          </div>
+          <div class="result" id="quickResult"></div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h2>Hotspots by city</h2>
+          <div id="cities"><div class="status">No scans yet.</div></div>
+        </div>
+        <div class="card">
+          <h2>Live action log</h2>
+          <div id="events"></div>
+        </div>
+        <div class="card">
+          <h2>Voice sessions (metered)</h2>
+          <table><thead><tr><th>Session</th><th>City</th><th>Scans</th><th>Avg resp.</th><th>Audio in/out</th><th>Est. cost</th></tr></thead><tbody id="sessions"></tbody></table>
+          <div class="status" style="font-size:11px;margin-top:6px">Cost = metered audio seconds × per-minute Live API prices set in config. Check against the current Google Cloud pricing page.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="/static/console.js"></script>
+</body>
+</html>

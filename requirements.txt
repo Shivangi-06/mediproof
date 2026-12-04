@@ -1,0 +1,7 @@
+google-genai>=3.7.0
+fastapi>=0.165
+uvicorn[standard]>=0.54
+google-cloud-firestore>=2.34
+httpx>=0.29
+qrcode[pil]>=8.2
+pillow>=13.0

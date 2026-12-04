@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediProof field app</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <span style="font-size:20px">&#128737;</span>
+    <h1>MediProof</h1>
+    <span class="pill lat" id="lat">-- ms</span>
+    <span class="pill" style="background:var(--maroon)">Hinglish</span>
+  </header>
+
+  <div class="controls">
+    <select id="city"></select>
+    <input id="code" placeholder="Demo code" size="9" style="display:none">
+    <button class="btn-ghost" id="camBtn">Camera off</button>
+    <button class="btn-ghost" id="pasteBtn" title="Paste a QR / DataMatrix text">Paste code</button>
+  </div>
+
+  <div class="cam">
+    <video id="video" playsinline muted></video>
+    <div class="hint" id="camHint"><span>Tap <b>Start</b> and show the pack.<br>QR / DataMatrix codes are read automatically.</span></div>
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+    <div class="qrtoast" id="qrToast"></div>
+  </div>
+
+  <div class="mic-row">
+    <button class="mic" id="micBtn">Start</button>
+    <div class="status" id="status">Not connected</div>
+  </div>
+
+  <div class="verdict" id="verdict"></div>
+  <div class="chat" id="chat"></div>
+
+  <div class="log"><h4>Agent action log</h4><div id="log"><div>Waiting for session&hellip;</div></div></div>
+
+  <div class="typebar">
+    <input id="typed" placeholder="Type instead of speaking (fallback)">
+    <button class="btn-navy" id="sendBtn">Send</button>
+  </div>
+  <footer class="note">Prototype. Fictional brands and mock company records. MediProof flags suspicion only; a lab and a human investigator decide. <a href="/console">Open investigator console</a></footer>
+</div>
+<script src="/static/field.js"></script>
+</body>
+</html>

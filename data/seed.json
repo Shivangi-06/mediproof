@@ -1,0 +1,184 @@
+{
+  "_note": "All brands, companies, lots and serials are FICTIONAL mock data for the hackathon prototype.",
+  "products": {
+    "08901234567012": {
+      "brand": "Oncavia",
+      "generic": "Oncavitinib 100 mg tablets",
+      "manufacturer": "Oncavia Pharma Ltd (fictional)",
+      "pack": "10 tablets",
+      "high_value": true
+    },
+    "08901234567029": {
+      "brand": "Telvora 40",
+      "generic": "Telmisartan 40 mg tablets",
+      "manufacturer": "Oncavia Pharma Ltd (fictional)",
+      "pack": "15 tablets",
+      "high_value": false
+    },
+    "08901234567036": {
+      "brand": "Pantrix D",
+      "generic": "Pantoprazole + Domperidone capsules",
+      "manufacturer": "Oncavia Pharma Ltd (fictional)",
+      "pack": "15 capsules",
+      "high_value": false
+    },
+    "08901234567043": {
+      "brand": "Cefora 200",
+      "generic": "Cefixime 200 mg tablets",
+      "manufacturer": "Oncavia Pharma Ltd (fictional)",
+      "pack": "10 tablets",
+      "high_value": false
+    }
+  },
+  "lots": {
+    "OX2291": {
+      "gtin": "08901234567012",
+      "market": "IN",
+      "market_name": "India (domestic)",
+      "mfg": "2025-10-01",
+      "expiry": "2027-09-30",
+      "shipped_to": [
+        "Lucknow",
+        "Delhi",
+        "Kanpur"
+      ]
+    },
+    "OX2219": {
+      "gtin": "08901234567012",
+      "market": "KE",
+      "market_name": "Kenya (export only)",
+      "mfg": "2025-08-15",
+      "expiry": "2027-07-31",
+      "shipped_to": [
+        "Nairobi"
+      ]
+    },
+    "TV4410": {
+      "gtin": "08901234567029",
+      "market": "IN",
+      "market_name": "India (domestic)",
+      "mfg": "2026-01-10",
+      "expiry": "2028-12-31",
+      "shipped_to": [
+        "Chennai",
+        "Bengaluru",
+        "Lucknow"
+      ]
+    },
+    "PD7781": {
+      "gtin": "08901234567036",
+      "market": "IN",
+      "market_name": "India (domestic)",
+      "mfg": "2026-03-05",
+      "expiry": "2028-02-29",
+      "shipped_to": [
+        "Delhi",
+        "Mumbai",
+        "Lucknow"
+      ]
+    },
+    "CF1120": {
+      "gtin": "08901234567043",
+      "market": "IN",
+      "market_name": "India (domestic)",
+      "mfg": "2026-02-01",
+      "expiry": "2028-01-31",
+      "shipped_to": [
+        "Bengaluru",
+        "Hyderabad"
+      ]
+    }
+  },
+  "serials": {
+    "08901234567012|A7K9P2M4": {
+      "lot": "OX2291",
+      "status": "released",
+      "scans": []
+    },
+    "08901234567012|B3N8Q1R6": {
+      "lot": "OX2219",
+      "status": "released",
+      "scans": []
+    },
+    "08901234567012|5H7Q88K2": {
+      "lot": "OX2291",
+      "status": "dispensed",
+      "scans": [
+        {
+          "city": "Chennai",
+          "at": "2026-11-12T11:04:00+05:30",
+          "by": "Apollo-style hospital pharmacy (mock)"
+        }
+      ]
+    },
+    "08901234567029|T4C2X9L1": {
+      "lot": "TV4410",
+      "status": "released",
+      "scans": []
+    },
+    "08901234567036|P8D3W5Z7": {
+      "lot": "PD7781",
+      "status": "released",
+      "scans": []
+    },
+    "08901234567043|C2F6H8J4": {
+      "lot": "CF1120",
+      "status": "released",
+      "scans": []
+    }
+  },
+  "fake_markers": [
+    {
+      "id": "FV-14",
+      "gtin": "08901234567012",
+      "signs": [
+        "lot and expiry printed on the left of the strip instead of the right",
+        "missing hologram strip",
+        "font of brand name thinner than genuine",
+        "MRP sticker over printed MRP"
+      ],
+      "first_seen": "2026-09-20"
+    },
+    {
+      "id": "FV-21",
+      "gtin": "08901234567029",
+      "signs": [
+        "foil colour silver instead of gold",
+        "spelling error in manufacturer address"
+      ],
+      "first_seen": "2026-07-02"
+    }
+  ],
+  "regulator_alerts": [
+    {
+      "source": "CDSCO monthly spurious list (mock entry)",
+      "brand": "Oncavia",
+      "lot": "OX2219",
+      "month": "2026-10",
+      "note": "Batch reported as purported spurious in Uttar Pradesh"
+    }
+  ],
+  "gs1_registry_cache": {
+    "_note": "Cached look-ups. In production these come from Verified by GS1 via a GS1 India member account.",
+    "08901234567012": {
+      "valid": true,
+      "company": "Oncavia Pharma Ltd (fictional)",
+      "country": "India (prefix 890)"
+    },
+    "08901234567029": {
+      "valid": true,
+      "company": "Oncavia Pharma Ltd (fictional)",
+      "country": "India (prefix 890)"
+    },
+    "08901234567036": {
+      "valid": true,
+      "company": "Oncavia Pharma Ltd (fictional)",
+      "country": "India (prefix 890)"
+    },
+    "08901234567043": {
+      "valid": true,
+      "company": "Oncavia Pharma Ltd (fictional)",
+      "country": "India (prefix 890)"
+    }
+  }
+}
