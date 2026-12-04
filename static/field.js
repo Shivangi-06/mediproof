@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 let ws = null, micCtx = null, playCtx = null, player = null, micStream = null, camStream = null;
 let frameTimer = null, qrTimer = null, detector = null, lastQR = '', currentBubble = null, currentRole = null;
 let live = false;
+let pendingText = null;
 
 async function init() {
   const cfg = await (await fetch('/api/config')).json();
@@ -59,18 +60,21 @@ async function start() {
     micStream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     });
-  } catch (e) { $('status').textContent = 'Microphone permission is needed.'; $('micBtn').disabled = false; return; }
+  } catch (e) { micStream = null; log('microphone not available: text mode (type below)', '#b05a00'); }
 
   playCtx = new AudioContext({ sampleRate: 24000 });
   await playCtx.audioWorklet.addModule('/static/pcm-player.js');
   player = new AudioWorkletNode(playCtx, 'pcm-player');
   player.connect(playCtx.destination);
 
-  micCtx = new AudioContext();
-  await micCtx.audioWorklet.addModule('/static/pcm-recorder.js');
-  const src = micCtx.createMediaStreamSource(micStream);
-  const rec = new AudioWorkletNode(micCtx, 'pcm-recorder');
-  src.connect(rec);
+  let rec = null;
+  if (micStream) {
+    micCtx = new AudioContext();
+    await micCtx.audioWorklet.addModule('/static/pcm-recorder.js');
+    const src = micCtx.createMediaStreamSource(micStream);
+    rec = new AudioWorkletNode(micCtx, 'pcm-recorder');
+    src.connect(rec);
+  }
 
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const q = new URLSearchParams({ city: $('city').value, code: $('code').value });
@@ -82,7 +86,7 @@ async function start() {
     handle(JSON.parse(ev.data));
   };
   ws.onclose = () => stop(true);
-  rec.port.onmessage = (e) => { if (live && ws && ws.readyState === 1) ws.send(e.data); };
+  if (rec) rec.port.onmessage = (e) => { if (live && ws && ws.readyState === 1) ws.send(e.data); };
 
   if (!camStream) await toggleCam();
 }
@@ -91,8 +95,10 @@ function handle(m) {
   switch (m.type) {
     case 'ready':
       live = true; $('micBtn').disabled = false; $('micBtn').textContent = 'Stop'; $('micBtn').classList.add('live');
-      $('status').textContent = `Listening · ${m.model}`; log(`session ${m.session_id} ready`);
-      sysNote('Speak in Hindi, Hinglish, Tamil or English. You can interrupt any time.');
+      $('status').textContent = `${micStream ? 'Listening' : 'Text mode'} · ${m.model}`; log(`session ${m.session_id} ready`);
+      sysNote(micStream ? 'Speak in Hindi, Hinglish, Tamil or English. You can interrupt any time, or type below.'
+                        : 'Type in Hindi, Hinglish, Tamil or English. Replies are spoken and shown here.');
+      if (pendingText) { sendTyped(pendingText); pendingText = null; }
       break;
     case 'transcript': bubble(m.role, m.text); break;
     case 'interrupted': player.port.postMessage('clear'); log('barge-in: agent stopped speaking', '#b05a00'); currentRole = null; break;
@@ -126,7 +132,7 @@ function stop(fromClose = false) {
   micCtx && micCtx.close(); micCtx = null;
   playCtx && playCtx.close(); playCtx = null;
   $('micBtn').textContent = 'Start'; $('micBtn').classList.remove('live'); $('micBtn').disabled = false;
-  if ($('status').textContent.startsWith('Listening')) $('status').textContent = 'Session ended';
+  if (/^(Listening|Text mode)/.test($('status').textContent)) $('status').textContent = 'Session ended';
 }
 
 async function toggleCam() {
@@ -170,9 +176,15 @@ function sendCode(raw) {
 $('micBtn').onclick = () => (live ? stop() : start());
 $('camBtn').onclick = toggleCam;
 $('pasteBtn').onclick = () => { const raw = prompt('Paste QR / DataMatrix text'); if (raw) sendCode(raw.trim()); };
+function sendTyped(t) {
+  ws.send(JSON.stringify({ type: 'text', text: t })); bubble('user', t); currentRole = null;
+}
 $('sendBtn').onclick = () => {
-  const t = $('typed').value.trim(); if (!t || !ws || !live) return;
-  ws.send(JSON.stringify({ type: 'text', text: t })); bubble('user', t); currentRole = null; $('typed').value = '';
+  const t = $('typed').value.trim(); if (!t) return;
+  $('typed').value = '';
+  if (ws && live) { sendTyped(t); return; }
+  pendingText = t; log('starting session to send your message…');
+  if (!ws) start();
 };
 $('typed').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('sendBtn').click(); });
 init();
