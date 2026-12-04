@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, Body
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import gs1
+from . import gs1, insights
 from .live import handle_session, MODEL
 from .store import store, now_iso
 from .tools import verify_pack
@@ -137,6 +137,29 @@ def reject(case_id: str, payload: dict = Body(default={})):
     return store.get_case(case_id)
 
 
+@app.post("/api/cases/{case_id}/lab")
+def send_to_lab(case_id: str):
+    case = store.get_case(case_id)
+    if not case:
+        raise HTTPException(404, "case not found")
+    store.update_case(case_id, status="sent_to_lab", lab={"status": "sample requested", "at": now_iso()})
+    store.add_event("lab", f"Sample for {case_id} sent to the lab for testing", {"case_id": case_id})
+    return store.get_case(case_id)
+
+
+@app.post("/api/ask")
+def ask(payload: dict = Body(...)):
+    q = (payload.get("question") or "").strip()
+    if not q:
+        raise HTTPException(400, "question is empty")
+    return insights.ask(q[:500])
+
+
+@app.get("/api/hotspots")
+def api_hotspots():
+    return insights.hotspots()
+
+
 @app.post("/api/reviews/{review_id}/resolve")
 def resolve_review(review_id: str, payload: dict = Body(default={})):
     r = store.update_review(review_id, status="resolved", resolution=payload.get("note", "resolved"))
@@ -167,6 +190,8 @@ def metrics():
     automated = by_verdict["CONSISTENT"] + by_verdict["SUSPECT"]
     return {
         "scans": len(scans), "by_verdict": by_verdict, "by_city": by_city,
+        "diversion": sum(1 for s in scans if s.get("category") == "diversion"),
+        "counterfeit": sum(1 for s in scans if s.get("category") == "counterfeit"),
         "cases_open": sum(1 for c in cases if c["status"] == "open"),
         "awaiting_approval": sum(1 for c in cases if c["regulator_report"]["status"] == "awaiting_approval"),
         "reviews_queued": sum(1 for r in store.list_reviews() if r["status"] == "queued"),

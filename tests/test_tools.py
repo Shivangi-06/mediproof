@@ -81,3 +81,12 @@ def test_human_review_and_unknown_tool():
 def test_declarations_build():
     names = [d.name for d in tools.FUNCTION_DECLARATIONS]
     assert set(names) == set(tools.TOOL_FUNCS)
+
+
+def test_categories():
+    exp = run(tools.verify_pack(product_name="Oncavia", lot="OX2219", serial="B3N8Q1R6", city="Delhi"))
+    assert exp["category"] == "diversion"
+    clone = run(tools.verify_pack(product_name="Oncavia", lot="OX2291", serial="5H7Q88K2", city="Delhi"))
+    assert clone["category"] == "counterfeit"
+    ok = run(tools.verify_pack(product_name="Oncavia", lot="OX2291", serial="A7K9P2M4", city="Delhi"))
+    assert ok["category"] == "verified"

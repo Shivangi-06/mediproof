@@ -23,8 +23,9 @@ cases with evidence; any report to a regulator waits for a human investigator's 
 | 4. Verify (parallel) | GS1 registry check, lot and distribution check, serial history (copied-code detection), fake-variant markers and regulator alerts run concurrently | `app/tools.py` `verify_pack` |
 | 5. Decide | CONSISTENT / SUSPECT / UNCERTAIN, spoken in the user's language | `app/tools.py` |
 | 6. Act | `create_case` only after a spoken yes; `cancel_case` undo window; `request_human_review` for unreadable packs or noise | `app/tools.py` |
-| 7. Human in the loop | Investigator approves or rejects the regulator report in the console | `static/console.*`, `app/main.py` |
-| 8. Measure | Voice response latency, verification time, automation rate, metered cost per scan | `app/live.py` `Meter`, `/api/metrics` |
+| 7. Human in the loop | Investigator approves or rejects the regulator report, or sends the sample to a lab, in the console | `static/console.*`, `app/main.py` |
+| 8. Investigate | India hotspot map (counterfeit vs diversion) and **Ask Gemini** (Gemini 3.5 Flash) answering questions over cases and scans | `app/insights.py`, `static/console.js` |
+| 9. Measure | Voice response latency, verification time, automation rate, metered cost per scan | `app/live.py` `Meter`, `/api/metrics` |
 
 ## Architecture
 

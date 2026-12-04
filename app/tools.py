@@ -184,7 +184,7 @@ async def verify_pack(product_name: str = "", gtin: str = "", lot: str = "", ser
     missing = [n for n, v in (("product", gtin), ("lot", lot), ("serial", serial)) if not v]
     if missing or read_confidence == "low":
         why = f"could not read: {', '.join(missing)}" if missing else "low confidence reading (glare, blur or noise)"
-        result = {**base, "verdict": "UNCERTAIN", "reasons": [why], "checks": [],
+        result = {**base, "verdict": "UNCERTAIN", "category": "uncertain", "reasons": [why], "checks": [],
                   "next_step": "Ask the reporter to tilt the pack away from the light and re-scan, or read the "
                                "lot and serial aloud digit by digit. After two failed tries call request_human_review.",
                   "total_ms": _ms(t0)}
@@ -212,7 +212,13 @@ async def verify_pack(product_name: str = "", gtin: str = "", lot: str = "", ser
         verdict = "CONSISTENT"
         next_step = ("Say the pack matches the company's records (do NOT say it is guaranteed genuine) and call "
                      "log_verified_sighting.")
-    result = {**base, "verdict": verdict, "reasons": [c["reason"] for c in (fails or unknown or checks)],
+    category = {"CONSISTENT": "verified", "UNCERTAIN": "uncertain"}.get(verdict)
+    if verdict == "SUSPECT":
+        lot_div = any(c["check"] == "lot_distribution" and "diversion" in c["reason"] for c in fails)
+        fake_signs = any(c["check"] in ("serial_history", "gs1_registry") or "fake variant" in c["reason"] for c in fails)
+        category = "diversion" if lot_div and not fake_signs else "counterfeit"
+    result = {**base, "verdict": verdict, "category": category,
+              "reasons": [c["reason"] for c in (fails or unknown or checks)],
               "checks": checks, "next_step": next_step, "gs1_parsed": parsed.to_dict() if parsed else None,
               "total_ms": _ms(t0)}
     store.put_scan(result)
