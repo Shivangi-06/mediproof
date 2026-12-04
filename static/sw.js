@@ -1,6 +1,6 @@
 // MediProof service worker: app shell offline, everything live (API, WebSocket) always from the network.
-const CACHE = 'mediproof-v6';
-const SHELL = ['/', '/console', '/static/style.css?v=6', '/static/field.js?v=4', '/static/console.js?v=7',
+const CACHE = 'mediproof-v7';
+const SHELL = ['/', '/console', '/static/style.css?v=6', '/static/field.js?v=4', '/static/console.js?v=8',
   '/static/pcm-recorder.js', '/static/pcm-player.js', '/static/vendor/jsQR.js',
   '/static/icons/icon-192.png', '/static/icons/icon-512.png', '/manifest.webmanifest'];
 

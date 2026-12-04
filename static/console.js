@@ -108,7 +108,7 @@ function reportPill(c) {
 
 function renderCase(cases) {
   const panel = $('casePanel');
-  if (!cases.length) { panel.innerHTML = '<h2>Case</h2><div class="status">No cases yet. Scan a suspect pack in the field app.</div>'; return; }
+  if (!cases.length) { panel.dataset.html = ''; panel.innerHTML = '<h2>Case</h2><div class="status">No cases yet. Scan a suspect pack in the field app.</div>'; return; }
   const c = cases.find((x) => x.case_id === selectedCase) || cases[0];
   selectedCase = c.case_id;
   const reasons = c.reasons || [];
@@ -125,13 +125,13 @@ function renderCase(cases) {
   const ev = scan.evidence || c.evidence || [];
   const photo = ev.find((e) => e.kind === 'photo'); const audio = ev.find((e) => e.kind === 'audio');
   const evHtml = ev.length ? `<div class="evidence">${photo ? `<a href="${photo.url}" target="_blank"><img src="${photo.url}" alt="Pack photo saved as evidence"></a>` : ''}
-      ${audio ? `<audio controls preload="none" src="${audio.url}"></audio>` : ''}<span class="status" style="font-size:11px">Evidence · ${esc((photo || audio).uri.split('://')[0] === 'gs' ? 'Cloud Storage' : 'stored')}</span></div>` : '';
+      ${audio ? `<audio controls preload="metadata" src="${audio.url}"></audio>` : ''}<span class="status" style="font-size:11px">Evidence · ${esc((photo || audio).uri.split('://')[0] === 'gs' ? 'Cloud Storage' : 'stored')}</span></div>` : '';
   const sr = scan.second_read;
   const srOk = sr && sr.agrees && Object.values(sr.agrees).every(Boolean);
   const srHtml = sr ? `<div class="second ${srOk ? '' : 'bad'}">Extraction agent (photo): lot ${esc(sr.lot || '?')}, SN ${esc(sr.serial || '?')}${sr.expiry ? ', exp ' + esc(sr.expiry) : ''} · ${srOk ? 'matches the spoken read' : 'differs from the spoken read, check the photo'}${(sr.observations || []).length ? ' · ' + esc(sr.observations.slice(0, 2).join('; ')) : ''}</div>` : '';
   const triage = c.triage_minutes != null ? `<span class="pill" style="background:var(--light);color:var(--navy)">Triaged in ${c.triage_minutes < 1 ? Math.round(c.triage_minutes * 60) + ' s' : c.triage_minutes.toFixed(1) + ' min'}</span>` : '';
   const lab = c.status === 'sent_to_lab' ? '<span class="pill" style="background:var(--light);color:var(--navy)">Sample at lab</span>' : '';
-  panel.innerHTML = `
+  const html = `
     <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill big" style="background:var(--navy);color:#fff">${esc(c.case_id)}</span>
       <span class="pill big" style="background:var(--red-l);color:var(--red)">${kind}</span>${reportPill(c)}${lab}${triage}</div>
     <div class="status" style="margin:8px 0 4px">${esc(c.brand)} · lot ${esc(c.lot)} · SN ${esc(c.serial)} · ${esc(c.city)} · ${esc(c.created_at.slice(0, 16).replace('T', ' '))}</div>
@@ -149,6 +149,11 @@ function renderCase(cases) {
     <pre id="draft" class="draft">${esc(drafts[reg] || rr.draft)}
 
 — drafted by ${esc(rr.drafted_by || 'template')}</pre>`;
+  // Re-render only when something changed and no evidence audio is playing, so the player is not reset.
+  const playing = [...panel.querySelectorAll('audio')].some((a) => !a.paused && !a.ended);
+  if (html === panel.dataset.html || playing) return;
+  panel.dataset.html = html;
+  panel.innerHTML = html;
 }
 
 // ------------------------------------------------------------------ refresh
