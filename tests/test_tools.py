@@ -90,3 +90,13 @@ def test_categories():
     assert clone["category"] == "counterfeit"
     ok = run(tools.verify_pack(product_name="Oncavia", lot="OX2291", serial="A7K9P2M4", city="Delhi"))
     assert ok["category"] == "verified"
+
+
+def test_dispensed_location_stays_the_original_sale():
+    import asyncio
+    from app.store import store
+    from app.tools import verify_pack
+    store.reset()
+    for _ in range(2):
+        r = asyncio.run(verify_pack(gtin="08901234567012", lot="OX2291", serial="5H7Q88K2", city="Aminabad, Lucknow"))
+    assert any("dispensed in Chennai" in x for x in r["reasons"])

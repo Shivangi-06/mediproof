@@ -127,8 +127,10 @@ function renderCase(cases) {
   const evHtml = ev.length ? `<div class="evidence">${photo ? `<a href="${photo.url}" target="_blank"><img src="${photo.url}" alt="Pack photo saved as evidence"></a>` : ''}
       ${audio ? `<audio controls preload="metadata" src="${audio.url}"></audio>` : ''}<span class="status" style="font-size:11px">Evidence · ${esc((photo || audio).uri.split('://')[0] === 'gs' ? 'Cloud Storage' : 'stored')}</span></div>` : '';
   const sr = scan.second_read;
-  const srOk = sr && sr.agrees && Object.values(sr.agrees).every(Boolean);
-  const srHtml = sr ? `<div class="second ${srOk ? '' : 'bad'}">Extraction agent (photo): lot ${esc(sr.lot || '?')}, SN ${esc(sr.serial || '?')}${sr.expiry ? ', exp ' + esc(sr.expiry) : ''} · ${srOk ? 'matches the spoken read' : 'differs from the spoken read, check the photo'}${(sr.observations || []).length ? ' · ' + esc(sr.observations.slice(0, 2).join('; ')) : ''}</div>` : '';
+  const seen = sr ? Object.values(sr.agrees || {}).filter((v) => v !== null && v !== undefined) : [];
+  const srState = !sr ? '' : !seen.length ? 'none' : seen.every(Boolean) ? 'ok' : 'bad';
+  const srText = { none: 'no lot or serial visible in the saved photo (point the camera at the label)', ok: 'matches the spoken read', bad: 'differs from the spoken read, check the photo' }[srState];
+  const srHtml = sr ? `<div class="second ${srState === 'bad' ? 'bad' : ''}">Extraction agent (photo)${srState === 'none' ? '' : `: lot ${esc(sr.lot || '?')}, SN ${esc(sr.serial || '?')}${sr.expiry ? ', exp ' + esc(sr.expiry) : ''}`} · ${srText}${(sr.observations || []).length ? ' · ' + esc(sr.observations.slice(0, 2).join('; ')) : ''}</div>` : '';
   const triage = c.triage_minutes != null ? `<span class="pill" style="background:var(--light);color:var(--navy)">Triaged in ${c.triage_minutes < 1 ? Math.round(c.triage_minutes * 60) + ' s' : c.triage_minutes.toFixed(1) + ' min'}</span>` : '';
   const lab = c.status === 'sent_to_lab' ? '<span class="pill" style="background:var(--light);color:var(--navy)">Sample at lab</span>' : '';
   const html = `

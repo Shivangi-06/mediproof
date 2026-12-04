@@ -172,6 +172,8 @@ class FirestoreStore(MemoryStore):
         from google.cloud import firestore  # imported lazily
         self.db = firestore.Client(database=os.environ.get("FIRESTORE_DB", "(default)"))
         self.prefix = os.environ.get("FIRESTORE_PREFIX", "mediproof_")
+        from concurrent.futures import ThreadPoolExecutor
+        self._writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="firestore")
         self._ready = False  # reset() during start-up must not wipe stored data
         super().__init__(seed_path)
         self._reload()
@@ -181,6 +183,10 @@ class FirestoreStore(MemoryStore):
         return self.db.collection(self.prefix + name)
 
     def _save(self, coll, doc_id, data):
+        # one background writer keeps writes in order and off the voice path
+        self._writer.submit(self._write, coll, doc_id, deepcopy(data))
+
+    def _write(self, coll, doc_id, data):
         try:
             self._col(coll).document(doc_id).set(data)
         except Exception as exc:  # keep the demo running if Firestore hiccups

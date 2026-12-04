@@ -90,3 +90,20 @@ def test_template_fallback_when_gemini_off(monkeypatch):
     monkeypatch.setattr(agents, "gemini_ready", lambda: False)
     assert asyncio.run(agents.investigate("anything")) is None
     assert asyncio.run(agents.extract_label(b"x")) is None
+
+
+def test_blank_photo_is_not_a_mismatch(monkeypatch):
+    async def blank(_):
+        return {"lot": "", "serial": "", "observations": [], "model": "fake"}
+    monkeypatch.setattr(agents, "extract_label", blank)
+
+    async def go():
+        evidence.remember_frame("S2", b"\xff\xd8face")
+        r = await verify_pack(gtin="08901234567012", lot="OX2291", serial="5H7Q88K2", city="Lucknow", session_id="S2")
+        await asyncio.sleep(0.2)
+        return store.get_scan(r["scan_id"])
+    scan = asyncio.run(go())
+    assert scan["second_read"]["agrees"] == {"lot": None, "serial": None}
+    assert any("no lot or serial visible" in e["message"] for e in store.list_events())
+    from app.cloud import scan_row
+    assert scan_row(scan)["second_read_agrees"] is None

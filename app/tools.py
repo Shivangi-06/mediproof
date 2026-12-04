@@ -115,7 +115,9 @@ async def check_serial(gtin: str, serial: str, lot: str, city: str) -> dict:
         return {"check": "serial_history", "status": "fail", "severity": "high",
                 "reason": f"Serial {serial} belongs to lot {rec['lot']}, not {lot}", "ms": _ms(t0)}
     if rec["status"] == "dispensed":
-        last = rec["scans"][-1] if rec["scans"] else {}
+        # where it was sold to a patient (the company/pharmacy record), not a later MediProof check
+        sold = [x for x in rec["scans"] if x.get("by") != "MediProof field check"] or rec["scans"]
+        last = sold[0] if sold else {}
         where = f" in {last.get('city')} on {last.get('at', '')[:10]}" if last else ""
         return {"check": "serial_history", "status": "fail", "severity": "high",
                 "reason": f"Serial {serial} was already dispensed{where}: likely a copied code", "ms": _ms(t0)}

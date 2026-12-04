@@ -204,17 +204,21 @@ async def after_scan(scan_id: str, session_id: str | None):
                             {"scan_id": scan_id}, session_id)
         read = await extract_label(frame) if frame else None
         if read:
-            agree = {k: _same(read.get(k, ""), scan.get(k, "")) for k in ("lot", "serial")}
+            # per field: True = photo agrees, False = photo shows something different, None = not readable in photo
+            agree = {k: (_same(read.get(k, ""), scan.get(k, "")) if read.get(k) else None) for k in ("lot", "serial")}
             store.update_scan(scan_id, second_read={**read, "agrees": agree})
-            if read.get("lot") or read.get("serial"):
-                if all(agree.values()):
-                    store.add_event("extraction", f"Extraction agent confirms lot {scan['lot']} and serial "
-                                    f"{scan['serial']} from the photo", {"scan_id": scan_id}, session_id)
-                else:
-                    store.add_event("extraction", f"Extraction agent read lot {read.get('lot') or '?'} / serial "
-                                    f"{read.get('serial') or '?'} from the photo; this differs from the spoken "
-                                    f"read for {scan_id}. Flagged for review.", {"scan_id": scan_id}, session_id,
-                                    level="warn")
+            seen = [v for v in agree.values() if v is not None]
+            if not seen:
+                store.add_event("extraction", f"Extraction agent: no lot or serial visible in the saved photo for "
+                                f"{scan_id} (camera not on the label)", {"scan_id": scan_id}, session_id)
+            elif all(seen):
+                store.add_event("extraction", f"Extraction agent confirms lot {scan['lot']} and serial "
+                                f"{scan['serial']} from the photo", {"scan_id": scan_id}, session_id)
+            else:
+                store.add_event("extraction", f"Extraction agent read lot {read.get('lot') or '?'} / serial "
+                                f"{read.get('serial') or '?'} from the photo; this differs from the spoken "
+                                f"read for {scan_id}. Flagged for review.", {"scan_id": scan_id}, session_id,
+                                level="warn")
         cloud.publish_scan(store.get_scan(scan_id))
     except Exception as exc:
         log.warning("after_scan failed for %s: %s", scan_id, exc)

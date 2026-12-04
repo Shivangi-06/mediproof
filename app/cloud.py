@@ -70,12 +70,12 @@ def _publish(payload: dict, attrs: dict):
 
 def scan_row(s: dict) -> dict:
     sr = s.get("second_read") or {}
-    agrees = sr.get("agrees")
+    seen = [v for v in (sr.get("agrees") or {}).values() if v is not None]
     return {"scan_id": s["scan_id"], "at": s["at"], "city": s.get("city"), "brand": s.get("brand"),
             "gtin": s.get("gtin"), "lot": s.get("lot"), "serial": s.get("serial"), "expiry": s.get("expiry"),
             "verdict": s.get("verdict"), "category": s.get("category"), "reasons": " | ".join(s.get("reasons") or []),
             "source": s.get("source"), "read_confidence": s.get("read_confidence"), "total_ms": s.get("total_ms"),
-            "engine": s.get("engine"), "second_read_agrees": all(agrees.values()) if agrees else None,
+            "engine": s.get("engine"), "second_read_agrees": all(seen) if seen else None,
             "has_photo": any(e["kind"] == "photo" for e in s.get("evidence") or []), "session_id": s.get("session_id")}
 
 
