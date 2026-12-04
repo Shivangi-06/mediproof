@@ -29,7 +29,7 @@ gcloud run deploy "$SERVICE" \
   --allow-unauthenticated \
   --timeout 3600 \
   --session-affinity \
-  --min-instances 0 \
+  --min-instances 1 \
   --max-instances 1 \
   --memory 1Gi \
   --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},LIVE_MODEL=gemini-3.8-live,DEMO_CODE=${DEMO_CODE},MAX_SESSION_SECONDS=300,MAX_CONCURRENT_SESSIONS=3"

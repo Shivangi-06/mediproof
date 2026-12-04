@@ -1,6 +1,10 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const get = async (u) => (await fetch(u)).json();
+const get = async (u) => {
+  const r = await fetch(u, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`${u} returned ${r.status}`);
+  return r.json();
+};
 const post = async (u, body = {}) => (await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
 
 function statusPill(c) {
@@ -68,5 +72,13 @@ document.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click',
   refresh();
 }));
 
-refresh();
-setInterval(refresh, 2000);
+async function tick() {
+  try {
+    await refresh();
+    const u = $('updated'); u.textContent = `Live · updated ${new Date().toLocaleTimeString([], { hour12: false })}`; u.style.color = 'var(--green)';
+  } catch (e) {
+    const u = $('updated'); u.textContent = `Connection problem, retrying… (${e.message || e})`; u.style.color = 'var(--red)';
+  }
+}
+tick();
+setInterval(tick, 2000);

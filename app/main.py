@@ -19,6 +19,14 @@ app = FastAPI(title="MediProof", version="0.1.0")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
+@app.middleware("http")
+async def no_cache(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/", "/static/")) or request.url.path in ("/", "/console"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def _check_code(code: str | None):
     if DEMO_CODE and code != DEMO_CODE:
         raise HTTPException(status_code=401, detail="Demo access code required")
