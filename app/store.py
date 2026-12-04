@@ -106,6 +106,13 @@ class MemoryStore:
     def get_scan(self, scan_id):
         return deepcopy(self.scans.get(scan_id))
 
+    def update_scan(self, scan_id, **changes):
+        with self._lock:
+            if scan_id not in self.scans:
+                return None
+            self.scans[scan_id].update(changes)
+            return deepcopy(self.scans[scan_id])
+
     def list_scans(self):
         with self._lock:
             return sorted(deepcopy(list(self.scans.values())), key=lambda s: s["at"], reverse=True)
@@ -156,18 +163,62 @@ class MemoryStore:
 
 
 class FirestoreStore(MemoryStore):
-    """Same interface; operational collections are persisted to Firestore."""
+    """Same interface; operational collections are persisted to Firestore and reloaded on start-up,
+    so cases survive restarts, redeploys and scale-to-zero."""
+
+    COLLECTIONS = ("scans", "cases", "reviews", "events", "sessions")
 
     def __init__(self, seed_path: Path = SEED_PATH):
         from google.cloud import firestore  # imported lazily
-        self.db = firestore.Client()
+        self.db = firestore.Client(database=os.environ.get("FIRESTORE_DB", "(default)"))
+        self.prefix = os.environ.get("FIRESTORE_PREFIX", "mediproof_")
+        self._ready = False  # reset() during start-up must not wipe stored data
         super().__init__(seed_path)
+        self._reload()
+        self._ready = True
+
+    def _col(self, name):
+        return self.db.collection(self.prefix + name)
 
     def _save(self, coll, doc_id, data):
         try:
-            self.db.collection(coll).document(doc_id).set(data)
+            self._col(coll).document(doc_id).set(data)
         except Exception as exc:  # keep the demo running if Firestore hiccups
             print(f"[firestore] write failed for {coll}/{doc_id}: {exc}")
+
+    def _reload(self):
+        try:
+            for d in self._col("scans").stream():
+                scan = d.to_dict()
+                self.scans[scan["scan_id"]] = scan
+                if scan.get("verdict") in ("SUSPECT", "CONSISTENT") and scan.get("serial"):
+                    MemoryStore.record_serial_scan(self, scan["gtin"], scan["serial"], scan.get("city") or "unknown",
+                                                   "MediProof field check")
+            for d in self._col("cases").stream():
+                c = d.to_dict()
+                self.cases[c["case_id"]] = c
+            for d in self._col("reviews").stream():
+                r = d.to_dict()
+                self.reviews[r["review_id"]] = r
+            for d in self._col("sessions").stream():
+                x = d.to_dict()
+                self.sessions[x["session_id"]] = x
+            evs = [d.to_dict() for d in self._col("events").order_by("ts").limit_to_last(500).get()]
+            self.events = evs
+            print(f"[firestore] reloaded {len(self.scans)} scans, {len(self.cases)} cases")
+        except Exception as exc:
+            print(f"[firestore] reload failed: {exc}")
+
+    def reset(self, seed_path: Path = SEED_PATH):
+        super().reset(seed_path)
+        if not getattr(self, "_ready", False):
+            return
+        for name in self.COLLECTIONS:
+            try:
+                for d in self._col(name).list_documents(page_size=500):
+                    d.delete()
+            except Exception as exc:
+                print(f"[firestore] reset failed for {name}: {exc}")
 
     def add_event(self, *a, **k):
         ev = super().add_event(*a, **k)
@@ -177,6 +228,12 @@ class FirestoreStore(MemoryStore):
     def put_scan(self, scan):
         super().put_scan(scan)
         self._save("scans", scan["scan_id"], scan)
+
+    def update_scan(self, scan_id, **changes):
+        s = super().update_scan(scan_id, **changes)
+        if s:
+            self._save("scans", scan_id, s)
+        return s
 
     def put_case(self, case):
         super().put_case(case)
@@ -192,10 +249,24 @@ class FirestoreStore(MemoryStore):
         super().put_review(review)
         self._save("reviews", review["review_id"], review)
 
+    def update_review(self, review_id, **changes):
+        r = super().update_review(review_id, **changes)
+        if r:
+            self._save("reviews", review_id, r)
+        return r
+
+    def upsert_session(self, session_id, **fields):
+        s = super().upsert_session(session_id, **fields)
+        self._save("sessions", session_id, s)
+        return s
+
 
 def make_store():
     if os.environ.get("STORE", "memory").lower() == "firestore":
-        return FirestoreStore()
+        try:
+            return FirestoreStore()
+        except Exception as exc:
+            print(f"[firestore] unavailable ({exc}); using memory store")
     return MemoryStore()
 
 

@@ -23,6 +23,20 @@ done
 echo "Permissions granted. Waiting 60 s for them to take effect..."
 sleep 60
 
+# Optional cloud features created by scripts/provision.sh (Firestore, evidence bucket, BigQuery, Pub/Sub,
+# Vertex AI Search, GS1 key in Secret Manager). Without the file the app runs fully in memory.
+EXTRA_ENV=""
+SECRETS_FLAG=()
+if [ -f .mediproof.env ]; then
+  while IFS='=' read -r KEY VALUE; do
+    [ -z "$KEY" ] && continue
+    if [ "$KEY" = "GS1_SECRET" ]; then SECRETS_FLAG=(--set-secrets "GS1_API_KEY=${VALUE}:latest"); continue; fi
+    EXTRA_ENV="${EXTRA_ENV},${KEY}=${VALUE}"
+  done < .mediproof.env
+  echo "Using cloud features from .mediproof.env:${EXTRA_ENV}"
+fi
+if [ -n "${GS1_VERIFY_URL:-}" ]; then EXTRA_ENV="${EXTRA_ENV},GS1_VERIFY_URL=${GS1_VERIFY_URL}"; fi
+
 gcloud run deploy "$SERVICE" \
   --source . \
   --region "$REGION" \
@@ -32,9 +46,11 @@ gcloud run deploy "$SERVICE" \
   --min-instances 1 \
   --max-instances 1 \
   --memory 1Gi \
-  --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},LIVE_MODEL=gemini-3.8-live,DEMO_CODE=${DEMO_CODE},MAX_SESSION_SECONDS=300,MAX_CONCURRENT_SESSIONS=3"
+  --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=true,GOOGLE_CLOUD_PROJECT=${PROJECT_ID},GOOGLE_CLOUD_LOCATION=${REGION},LIVE_MODEL=gemini-3.8-live,DEMO_CODE=${DEMO_CODE},MAX_SESSION_SECONDS=300,MAX_CONCURRENT_SESSIONS=3,AGENT_MODEL=gemini-3.5-flash,AGENT_LOCATION=global${EXTRA_ENV}" \
+  "${SECRETS_FLAG[@]}"
 
 URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
 echo ""
 echo "Field app : ${URL}/?code=${DEMO_CODE}"
 echo "Console   : ${URL}/console"
+echo "Agents    : ${URL}/api/agents"

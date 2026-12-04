@@ -41,10 +41,11 @@ function sysNote(text) {
 
 function showVerdict(r) {
   const v = $('verdict');
-  const title = { SUSPECT: '⚠ SUSPECTED COUNTERFEIT / DIVERSION', CONSISTENT: '✓ MATCHES COMPANY RECORDS', UNCERTAIN: '? COULD NOT VERIFY' }[r.verdict] || r.verdict;
+  const suspect = r.category === 'diversion' ? '⚠ SUSPECTED DIVERSION (export lot)' : '⚠ SUSPECTED COUNTERFEIT';
+  const title = { SUSPECT: suspect, CONSISTENT: '✓ MATCHES COMPANY RECORDS', UNCERTAIN: '? COULD NOT VERIFY' }[r.verdict] || r.verdict;
   v.className = `verdict ${r.verdict}`;
   v.innerHTML = `<h3>${title}</h3><ul>${(r.reasons || []).slice(0, 3).map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
-    <div style="font-size:11px;margin-top:6px;opacity:.85">${escapeHtml(r.brand || '')} · lot ${escapeHtml(r.lot || '-')} · SN ${escapeHtml(r.serial || '-')} · checks ${r.total_ms ?? '-'} ms</div>`;
+    <div style="font-size:11px;margin-top:6px;opacity:.85">${escapeHtml(r.brand || '')} · lot ${escapeHtml(r.lot || '-')} · SN ${escapeHtml(r.serial || '-')} · checks ${r.total_ms ?? '-'} ms${(r.engine || '').startsWith('adk') ? ' · 4 ADK agents in parallel' : ''}</div>`;
   v.style.display = 'block';
 }
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -221,3 +222,9 @@ $('sendBtn').onclick = () => {
 };
 $('typed').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('sendBtn').click(); });
 init();
+
+// PWA: installable on the rep's phone; the shell loads offline, checks need a connection.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+window.addEventListener('offline', () => { const s = document.getElementById('status'); if (s) s.textContent = 'Offline: checks need a connection. Keep the pack aside and retry.'; });

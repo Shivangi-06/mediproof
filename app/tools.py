@@ -148,6 +148,21 @@ async def check_markers(gtin: str, brand: str, lot: str, observations: str) -> d
             "reason": "No known fake-variant signs or regulator alerts", "ms": _ms(t0)}
 
 
+_tasks: set = set()
+
+
+def _background(coro):
+    """Fire-and-forget agent work (evidence, second read, report drafts) so the voice reply is never delayed."""
+    try:
+        t = asyncio.get_running_loop().create_task(coro)
+    except RuntimeError:
+        coro.close()
+        return None
+    _tasks.add(t)
+    t.add_done_callback(_tasks.discard)
+    return t
+
+
 def _ms(t0):
     return round((time.perf_counter() - t0) * 1000, 1)
 
@@ -191,14 +206,13 @@ async def verify_pack(product_name: str = "", gtin: str = "", lot: str = "", ser
         store.put_scan(result)
         store.add_event("exception", f"Unclear read for {brand or 'pack'}: {why}", {"scan_id": scan_id},
                         session_id, level="warn")
+        from . import agents
+        _background(agents.after_scan(scan_id, session_id))
         return result
 
-    checks = await asyncio.gather(
-        check_gtin(gtin),
-        check_lot(gtin, lot, expiry_iso, city),
-        check_serial(gtin, serial, lot, city),
-        check_markers(gtin, brand, lot, label_observations),
-    )
+    from . import agents  # ADK verification_agent: four check agents in a ParallelAgent
+    checks, engine = await agents.run_checks({"gtin": gtin, "lot": lot, "serial": serial, "expiry_iso": expiry_iso,
+                                              "city": city, "brand": brand, "observations": label_observations})
     fails = [c for c in checks if c["status"] == "fail"]
     unknown = [c for c in checks if c["status"] == "unknown"]
     if fails:
@@ -220,8 +234,9 @@ async def verify_pack(product_name: str = "", gtin: str = "", lot: str = "", ser
     result = {**base, "verdict": verdict, "category": category,
               "reasons": [c["reason"] for c in (fails or unknown or checks)],
               "checks": checks, "next_step": next_step, "gs1_parsed": parsed.to_dict() if parsed else None,
-              "total_ms": _ms(t0)}
+              "engine": engine, "total_ms": _ms(t0)}
     store.put_scan(result)
+    _background(agents.after_scan(scan_id, session_id))
     store.record_serial_scan(gtin, serial, city or "unknown", "MediProof field check")
     store.add_event("verify", f"{brand} lot {lot} serial {serial}: {verdict}",
                     {"scan_id": scan_id, "verdict": verdict, "ms": result["total_ms"]}, session_id,
@@ -251,14 +266,19 @@ async def create_case(scan_id: str, reporter_confirmed: bool, notes: str = "", s
         return {"ok": False, "error": f"scan {scan_id} not found"}
     if not reporter_confirmed:
         return {"ok": False, "error": "Read the key details back and get a spoken yes before opening a case."}
+    from . import agents
     case_id = new_id("MP")
-    report = _draft_regulator_report(case_id, scan, notes)
     case = {"case_id": case_id, "scan_id": scan_id, "status": "open", "created_at": now_iso(), "updated_at": now_iso(),
-            "brand": scan["brand"], "gtin": scan["gtin"], "lot": scan["lot"], "serial": scan["serial"],
-            "city": scan["city"], "verdict": scan["verdict"], "reasons": scan["reasons"], "notes": notes,
-            "regulator_report": {"status": "awaiting_approval", "draft": report}, "session_id": session_id,
+            "created_ts": time.time(), "brand": scan["brand"], "gtin": scan["gtin"], "lot": scan["lot"],
+            "serial": scan["serial"], "city": scan["city"], "verdict": scan["verdict"],
+            "category": scan.get("category"), "reasons": scan["reasons"], "notes": notes,
+            "evidence": scan.get("evidence") or [], "session_id": session_id,
             "undo_until": time.time() + UNDO_WINDOW_SECONDS}
+    drafts = agents.template_drafts(case, scan)
+    case["regulator_report"] = {"status": "awaiting_approval", "regulator": "CDSCO", "draft": drafts["CDSCO"],
+                                "drafts": drafts, "drafted_by": "template"}
     store.put_case(case)
+    _background(agents.draft_case_reports(case_id))
     store.add_event("case", f"Case {case_id} opened for {scan['brand']} lot {scan['lot']} in {scan['city'] or 'unknown city'}",
                     {"case_id": case_id}, session_id, level="alert")
     store.add_event("approval", f"Regulator report for {case_id} is waiting for human approval",
@@ -266,16 +286,6 @@ async def create_case(scan_id: str, reporter_confirmed: bool, notes: str = "", s
     return {"ok": True, "case_id": case_id, "status": "open",
             "regulator_report": "drafted, waiting for investigator approval",
             "say": f"Case {case_id} opened. Investigator has been alerted. You can say 'cancel' within 15 minutes."}
-
-
-def _draft_regulator_report(case_id, scan, notes):
-    reasons = "\n".join(f"  - {r}" for r in scan["reasons"])
-    return (f"DRAFT - NOT SENT\nTo: State Drugs Control Department / CDSCO zonal office\n"
-            f"Subject: Suspected spurious drug report ({case_id})\n\n"
-            f"Product: {scan['brand']} (GTIN {scan['gtin']})\nBatch: {scan['lot']}  Serial: {scan['serial']}\n"
-            f"Location found: {scan['city']}\nDate: {scan['at'][:10]}\n\nGrounds for suspicion:\n{reasons}\n\n"
-            f"Field notes: {notes or '-'}\nSample retained for laboratory testing. Verdict is a suspicion only, "
-            f"pending lab confirmation.")
 
 
 async def cancel_case(case_id: str, reason: str = "", session_id: str | None = None) -> dict:
@@ -288,6 +298,8 @@ async def cancel_case(case_id: str, reason: str = "", session_id: str | None = N
         return {"ok": False, "error": "Undo window (15 min) has passed; ask the investigator to close it."}
     store.update_case(case_id, status="cancelled", cancel_reason=reason,
                       regulator_report={**case["regulator_report"], "status": "withdrawn"})
+    from . import cloud
+    cloud.publish_case(store.get_case(case_id), "case_cancelled")
     store.add_event("undo", f"Case {case_id} cancelled from the field: {reason or 'no reason given'}",
                     {"case_id": case_id}, session_id, level="warn")
     return {"ok": True, "case_id": case_id, "status": "cancelled"}

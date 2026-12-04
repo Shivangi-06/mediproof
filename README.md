@@ -20,25 +20,34 @@ cases with evidence; any report to a regulator waits for a human investigator's 
 | 1. Talk + show | Mic audio (16 kHz PCM) and camera frames (1 fps) stream to Gemini 3.8 Live | `static/field.js`, `app/live.py` |
 | 2. Read the code | Phone decodes QR / DataMatrix; server parses real GS1 formats (Digital Link, element string, FNC1) and validates the GTIN check digit | `app/gs1.py` |
 | 3. Read-back | Agent repeats lot and serial character by character; user can interrupt and correct ("nahi, lot 2219") | system prompt in `app/live.py` |
-| 4. Verify (parallel) | GS1 registry check, lot and distribution check, serial history (copied-code detection), fake-variant markers and regulator alerts run concurrently | `app/tools.py` `verify_pack` |
+| 4. Verify (parallel) | `verification_agent`, an ADK **ParallelAgent**, runs four check agents at once: GS1 registry, lot and distribution, serial history (copied-code detection), fake-variant markers and regulator alerts | `app/agents.py`, `app/tools.py` |
 | 5. Decide | CONSISTENT / SUSPECT / UNCERTAIN, spoken in the user's language | `app/tools.py` |
 | 6. Act | `create_case` only after a spoken yes; `cancel_case` undo window; `request_human_review` for unreadable packs or noise | `app/tools.py` |
-| 7. Human in the loop | Investigator approves or rejects the regulator report, or sends the sample to a lab, in the console | `static/console.*`, `app/main.py` |
-| 8. Investigate | India hotspot map (counterfeit vs diversion) and **Ask Gemini** (Gemini 3.5 Flash) answering questions over cases and scans | `app/insights.py`, `static/console.js` |
-| 9. Measure | Voice response latency, verification time, automation rate, metered cost per scan | `app/live.py` `Meter`, `/api/metrics` |
+| 7. Evidence + second read | Pack photo and the last 8 s of audio are saved (Cloud Storage); `extraction_agent` (Gemini vision) re-reads the photo and flags any mismatch with the spoken read | `app/evidence.py`, `app/agents.py` |
+| 8. Draft reports | `case_agent` drafts CDSCO, US FDA MedWatch and WHO GSMS reports (template fallback) | `app/agents.py` |
+| 9. Human in the loop | Investigator picks the regulator and approves or rejects, or sends the sample to a lab; triage time is measured | `static/console.*`, `app/main.py` |
+| 10. Investigate | India and global maps (counterfeit vs diversion, diversion routes), **Ask Gemini** = ADK `investigator_agent` with tools, also deployable to Agent Engine / Gemini Enterprise | `app/insights.py`, `agent_engine/` |
+| 11. Measure + stream | Voice latency, check time, automation rate, triage time, metered cost per scan; scans and cases stream to BigQuery, case alerts to Pub/Sub | `app/live.py`, `app/cloud.py`, `/api/metrics` |
 
 ## Architecture
 
 ```
-Phone browser (field app)                     Cloud Run (FastAPI)                       Google Cloud
- mic 16 kHz PCM  ─┐                    ┌──────────────────────────────┐
- camera 1 fps JPG ├── WebSocket ──────►│ live.py  bridge + meter       │── Live API ──► Gemini 3.8 Live (Vertex AI)
- QR/DataMatrix    ┘                    │ tools.py verify_pack (4 checks│                 native audio, vision,
- agent audio 24 kHz ◄──────────────────│          in parallel), cases  │◄── tool calls ── function calling
-                                       │ gs1.py   GS1 parser + GTIN    │── optional ──► Verified by GS1 API
- Investigator console ◄── REST ───────►│ store.py memory / Firestore   │── optional ──► Firestore
-                                       └──────────────────────────────┘
+Phone (installable PWA)                 Cloud Run (FastAPI)                                     Google Cloud
+ mic 16 kHz PCM  ─┐            ┌─────────────────────────────────────────────┐
+ camera 1 fps    ├─WebSocket──►│ live.py   Gemini Live bridge + cost meter     │──Live API──► Gemini 3.8 Live
+ QR/DataMatrix   ┘             │   tool calls ▼                                │
+ agent voice ◄─────────────────│ verification_agent (ADK ParallelAgent)        │
+                               │   gs1_registry · lot · serial · markers agents│──optional──► Verified by GS1 API
+                               │ extraction_agent (ADK LlmAgent, vision)       │──► Gemini 3.5 Flash   (key in Secret Manager)
+                               │ case_agent (ADK LlmAgent) CDSCO/FDA/WHO drafts│──► Gemini 3.5 Flash
+ Investigator console ◄─REST──►│ investigator_agent (ADK LlmAgent + 5 tools)   │──► Gemini 3.5 Flash, Vertex AI Search
+                               │ store · evidence · cloud sinks                │──► Firestore, Cloud Storage,
+                               └─────────────────────────────────────────────┘    BigQuery (→ Looker Studio), Pub/Sub
+ Gemini Enterprise app ──► Agent Engine: mediproof_investigator (same agent, reads the service over HTTPS)
 ```
+
+Every cloud feature is switched on by an env var and has a fallback (memory store, keyword search, template
+drafts), so the field flow never breaks. `GET /api/agents` shows what is on.
 
 ## Run locally (5 minutes)
 
@@ -50,7 +59,7 @@ gcloud auth application-default login   # only for the Vertex AI option
 ```
 
 Open `http://localhost:8080/?code=mediproof2026` on your laptop (Chrome), and `/console` in a second tab.
-QR auto-detection uses the browser's BarcodeDetector (Chrome on Android and macOS). Elsewhere, use **Paste code**.
+QR auto-detection uses the browser's BarcodeDetector where available and the bundled jsQR decoder elsewhere (e.g. Chrome on Windows). **Paste code** is the manual fallback. On a phone, "Add to Home screen" installs the field app (PWA).
 
 ## Deploy to Cloud Run
 
@@ -61,7 +70,18 @@ git clone https://github.com/<you>/mediproof.git && cd mediproof
 ./deploy.sh <YOUR_PROJECT_ID> mediproof2026
 ```
 
-The script enables the APIs, gives the Cloud Run service account the Vertex AI User role, and deploys with
+For the full stack (Firestore, evidence bucket, BigQuery, Pub/Sub, Vertex AI Search, GS1 key in Secret Manager),
+run this once before deploying. It writes `.mediproof.env`, which `deploy.sh` picks up:
+
+```bash
+./scripts/provision.sh <YOUR_PROJECT_ID> [GS1_API_KEY]
+./deploy.sh <YOUR_PROJECT_ID> mediproof2026
+```
+
+Then see [`docs/AGENT_ENGINE.md`](docs/AGENT_ENGINE.md) (Agent Engine + Gemini Enterprise) and
+[`docs/LOOKER_STUDIO.md`](docs/LOOKER_STUDIO.md) (dashboard).
+
+The deploy script enables the APIs, gives the Cloud Run service account the roles it needs, and deploys with
 WebSocket-friendly settings (`--timeout 3600 --session-affinity --max-instances 1`). Sessions are capped at
 5 minutes and 3 at a time, and protected by the demo code, so judges can try it without draining credits.
 
@@ -80,7 +100,8 @@ The console's **Quick check without voice** buttons run the same checks without 
 ## Tests
 
 ```bash
-python -m pytest -q      # GS1 parsing, verification rules, case/undo flow, REST API, and the Live bridge with a fake session
+python -m pytest -q      # GS1 parsing, verification rules, case/undo flow, REST API, the Live bridge with a fake
+                         # session, and the ADK agent team (ParallelAgent + LlmAgents with a fake model)
 ```
 
 See [`docs/TEST_PROTOCOL.md`](docs/TEST_PROTOCOL.md) for the field test (lighting, noise, Hinglish barge-in) and
@@ -96,7 +117,7 @@ See [`docs/TEST_PROTOCOL.md`](docs/TEST_PROTOCOL.md) for the field test (lightin
 
 - Verdicts are worded as *suspicion*, never as "genuine" or "fake".
 - Cases need a spoken yes; regulator reports need investigator approval; cases can be undone for 15 minutes.
-- No patient data is collected. Audio is streamed for the live session only.
+- No patient data is collected. The pack photo and an 8-second audio snippet are kept per scan as case evidence, in a private bucket.
 - Prototype uses a fictional brand and mock records.
 
 ## License

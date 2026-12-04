@@ -23,6 +23,7 @@ from google.genai import types
 
 from . import gs1
 from .store import store, new_id
+from . import evidence
 from .tools import FUNCTION_DECLARATIONS, run_tool
 
 MODEL = os.environ.get("LIVE_MODEL", "gemini-3.8-live")
@@ -151,6 +152,7 @@ async def handle_session(ws: WebSocket, city: str):
                     if msg.get("bytes"):
                         data = msg["bytes"]
                         meter.audio_in_bytes += len(data)
+                        evidence.remember_audio(session_id, data)
                         await session.send_realtime_input(
                             audio=types.Blob(data=data, mime_type="audio/pcm;rate=16000"))
                     elif msg.get("text"):
@@ -158,8 +160,9 @@ async def handle_session(ws: WebSocket, city: str):
                         kind = obj.get("type")
                         if kind == "image":
                             meter.frames += 1
-                            await session.send_realtime_input(
-                                video=types.Blob(data=base64.b64decode(obj["data"]), mime_type="image/jpeg"))
+                            jpeg = base64.b64decode(obj["data"])
+                            evidence.remember_frame(session_id, jpeg)
+                            await session.send_realtime_input(video=types.Blob(data=jpeg, mime_type="image/jpeg"))
                         elif kind == "qr":
                             parsed = gs1.parse(obj.get("raw", ""))
                             await send_json({"type": "qr_parsed", "parsed": parsed.to_dict()})
@@ -249,6 +252,7 @@ async def handle_session(ws: WebSocket, city: str):
     finally:
         _active -= 1
         state["closed"] = True
+        asyncio.get_running_loop().call_later(60, evidence.forget, session_id)
         store.upsert_session(session_id, status="ended", **meter.summary())
         store.add_event("session", f"Live session ended ({meter.summary()['scans']} scans, "
                                    f"est. ${meter.summary()['est_cost_usd']})", meter.summary(), session_id)

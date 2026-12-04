@@ -42,6 +42,34 @@ def hotspots():
     return sorted(pts.values(), key=lambda p: -(p["counterfeit"] + p["diversion"]))
 
 
+MARKET_COORDS = {
+    "IN": ("India", 22.0, 79.0), "KE": ("Kenya (Nairobi)", -1.29, 36.82), "NG": ("Nigeria (Lagos)", 6.52, 3.38),
+    "US": ("United States", 39.0, -98.0), "AE": ("UAE (Dubai)", 25.2, 55.27), "BD": ("Bangladesh", 23.8, 90.4),
+    "NP": ("Nepal", 27.7, 85.3), "LK": ("Sri Lanka", 6.93, 79.85), "ZA": ("South Africa", -26.2, 28.05),
+    "GB": ("United Kingdom", 51.5, -0.13), "BR": ("Brazil", -15.8, -47.9),
+}
+
+
+def global_view():
+    """World view: where suspect packs were found, plus diversion flows (intended market -> where found)."""
+    flows: dict[tuple, dict] = {}
+    for s in store.list_scans():
+        if s.get("category") != "diversion":
+            continue
+        lot = store.get_lot(s.get("lot")) or {}
+        src = MARKET_COORDS.get(lot.get("market", ""))
+        dst = city_key(s.get("city"))
+        if not (src and dst):
+            continue
+        k = (src[0], dst[0])
+        f = flows.setdefault(k, {"from": src[0], "from_lat": src[1], "from_lon": src[2], "to": dst[0],
+                                 "to_lat": dst[1], "to_lon": dst[2], "count": 0, "lots": []})
+        f["count"] += 1
+        if s["lot"] not in f["lots"]:
+            f["lots"].append(s["lot"])
+    return {"points": hotspots(), "flows": list(flows.values())}
+
+
 _client = None
 
 

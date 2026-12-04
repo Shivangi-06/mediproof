@@ -11,6 +11,9 @@ const post = async (u, body = {}) => {
 };
 let selectedCase = null;
 let lastEvents = [];
+let scope = 'india';
+const REGS = { CDSCO: 'CDSCO (India)', US_FDA: 'US FDA MedWatch', WHO_GSMS: 'WHO GSMS' };
+const regChoice = {};
 
 // ------------------------------------------------------------------ map
 // Stylised outline of India (lon, lat), simplified for display only.
@@ -24,6 +27,7 @@ const COLORS = { counterfeit: '#c5221f', diversion: '#e37400', verified: '#1e8e3
 
 function drawMap(points) {
   const svg = $('map');
+  svg.setAttribute('viewBox', '0 0 400 430');
   const outline = OUTLINE.map(proj).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   let grid = '';
   for (let lat = 10; lat <= 35; lat += 5) { const [, y] = proj([0, lat]); grid += `<line x1="0" x2="400" y1="${y}" y2="${y}" class="gl"/>`; }
@@ -50,6 +54,49 @@ function drawMap(points) {
     (points.length ? '' : '<text x="200" y="215" class="empty">No scans yet</text>');
 }
 
+// Stylised world (lon, lat) for the global view: where suspect packs were found and where diverted lots were meant to go.
+const WORLD = [
+  [[-168,66],[-140,70],[-95,73],[-62,66],[-55,52],[-66,45],[-75,35],[-81,25],[-90,30],[-97,26],[-97,20],[-87,21],[-83,10],[-78,8],[-90,14],[-105,20],[-112,30],[-118,34],[-124,40],[-125,49],[-135,58],[-150,60],[-165,62]],
+  [[-50,60],[-42,60],[-20,70],[-20,82],[-60,82],[-70,77],[-55,68]],
+  [[-78,8],[-60,10],[-50,0],[-35,-6],[-40,-22],[-48,-28],[-58,-38],[-65,-55],[-72,-50],[-74,-40],[-71,-18],[-81,-5],[-80,2]],
+  [[-10,36],[-9,43],[-2,44],[-5,48],[2,51],[8,54],[10,58],[5,62],[15,69],[28,71],[40,67],[45,60],[40,48],[30,45],[28,41],[22,37],[15,38],[12,44],[8,44],[3,43],[-2,37]],
+  [[-5,50],[1,51],[0,53],[-3,56],[-6,58],[-5,55],[-3,54],[-5,52]],
+  [[-17,15],[-17,21],[-10,30],[-6,36],[10,37],[20,32],[32,31],[35,28],[43,12],[51,12],[42,-2],[40,-15],[35,-25],[20,-35],[18,-30],[12,-18],[13,-8],[9,4],[-8,4],[-15,10]],
+  [[44,-25],[47,-25],[50,-15],[49,-12],[44,-17]],
+  [[28,41],[36,36],[35,30],[43,12],[52,16],[57,23],[60,25],[67,25],[72,21],[77,8],[80,14],[87,22],[92,22],[98,16],[100,6],[104,1],[106,10],[109,12],[108,21],[117,24],[122,30],[121,39],[127,38],[130,43],[140,48],[142,55],[155,59],[163,60],[180,66],[180,70],[140,73],[110,77],[80,73],[68,69],[45,68],[40,67],[45,60],[40,48],[50,45],[47,42],[40,41]],
+  [[95,5],[106,-6],[115,-8],[125,-8],[119,-4],[118,1],[110,2],[104,-1],[98,2]],
+  [[130,31],[135,34],[140,36],[142,40],[141,43],[145,44],[140,41],[136,37],[131,34]],
+  [[114,-22],[115,-34],[130,-32],[138,-35],[146,-39],[150,-37],[153,-28],[146,-19],[142,-11],[136,-12],[130,-12],[122,-17]]];
+const wproj = ([lon, lat]) => [300 + lon * 1.6, 215 - (lat - 15) * 1.6];
+
+function drawWorld(view) {
+  const svg = $('map');
+  const land = WORLD.map((poly) => `<polygon class="land" points="${poly.map(wproj).map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}"/>`).join('');
+  const flows = (view.flows || []).map((f) => {
+    const [x1, y1] = wproj([f.from_lon, f.from_lat]); const [x2, y2] = wproj([f.to_lon, f.to_lat]);
+    const cx = (x1 + x2) / 2, cy = Math.min(y1, y2) - 40;
+    return `<g><title>${esc(`Lot ${f.lots.join(', ')}: released for ${f.from}, found in ${f.to} (${f.count} scan${f.count > 1 ? 's' : ''})`)}</title>
+      <path class="flow" d="M${x1},${y1} Q${cx},${cy} ${x2},${y2}"/><circle cx="${x1}" cy="${y1}" r="5" fill="#e37400"/>
+      <text x="${x1 + 7}" y="${y1 + 14}" class="mkt">${esc(f.from)} · lot ${esc(f.lots.join(', '))}</text></g>`;
+  }).join('');
+  const pins = (view.points || []).map((p) => {
+    const [x, y] = wproj([p.lon, p.lat]);
+    const kind = p.counterfeit ? 'counterfeit' : p.diversion ? 'diversion' : p.verified ? 'verified' : 'uncertain';
+    const total = p.counterfeit + p.diversion + p.verified + p.uncertain;
+    return `<g><title>${esc(`${p.city}: ${p.counterfeit} suspected counterfeit, ${p.diversion} diversion, ${p.verified} matched`)}</title>
+      <circle cx="${x}" cy="${y}" r="${3 + 1.5 * Math.sqrt(total)}" fill="${COLORS[kind]}" stroke="#fff" stroke-width="1"/></g>`;
+  }).join('');
+  svg.setAttribute('viewBox', '0 0 600 430');
+  svg.innerHTML = `${land}${flows}${pins}` + ((view.points || []).length ? '' : '<text x="300" y="215" class="empty">No scans yet</text>');
+}
+
+function setScope(s) {
+  scope = s;
+  $('vIndia').classList.toggle('on', s === 'india'); $('vGlobal').classList.toggle('on', s === 'global');
+  $('flowLegend').style.display = s === 'global' ? 'inline' : 'none';
+  tick();
+}
+
 // ------------------------------------------------------------------ case panel
 function reportPill(c) {
   const rr = c.regulator_report.status;
@@ -71,28 +118,48 @@ function renderCase(cases) {
     .slice().reverse().slice(-8);
   const timeline = evs.length ? evs.map((e) => `<li class="${e.level}"><span>${esc(e.message)}</span><time>${esc(e.at.slice(11, 19))}</time></li>`).join('')
     : '<li><span>Opened from the field app</span></li>';
+  const rr = c.regulator_report;
+  const reg = regChoice[c.case_id] || rr.regulator || 'CDSCO';
+  const drafts = rr.drafts || { [reg]: rr.draft };
+  const scan = c._scan || {};
+  const ev = scan.evidence || c.evidence || [];
+  const photo = ev.find((e) => e.kind === 'photo'); const audio = ev.find((e) => e.kind === 'audio');
+  const evHtml = ev.length ? `<div class="evidence">${photo ? `<a href="${photo.url}" target="_blank"><img src="${photo.url}" alt="Pack photo saved as evidence"></a>` : ''}
+      ${audio ? `<audio controls preload="none" src="${audio.url}"></audio>` : ''}<span class="status" style="font-size:11px">Evidence · ${esc((photo || audio).uri.split('://')[0] === 'gs' ? 'Cloud Storage' : 'stored')}</span></div>` : '';
+  const sr = scan.second_read;
+  const srOk = sr && sr.agrees && Object.values(sr.agrees).every(Boolean);
+  const srHtml = sr ? `<div class="second ${srOk ? '' : 'bad'}">Extraction agent (photo): lot ${esc(sr.lot || '?')}, SN ${esc(sr.serial || '?')}${sr.expiry ? ', exp ' + esc(sr.expiry) : ''} · ${srOk ? 'matches the spoken read' : 'differs from the spoken read, check the photo'}${(sr.observations || []).length ? ' · ' + esc(sr.observations.slice(0, 2).join('; ')) : ''}</div>` : '';
+  const triage = c.triage_minutes != null ? `<span class="pill" style="background:var(--light);color:var(--navy)">Triaged in ${c.triage_minutes < 1 ? Math.round(c.triage_minutes * 60) + ' s' : c.triage_minutes.toFixed(1) + ' min'}</span>` : '';
   const lab = c.status === 'sent_to_lab' ? '<span class="pill" style="background:var(--light);color:var(--navy)">Sample at lab</span>' : '';
   panel.innerHTML = `
     <div class="row" style="gap:8px;flex-wrap:wrap"><span class="pill big" style="background:var(--navy);color:#fff">${esc(c.case_id)}</span>
-      <span class="pill big" style="background:var(--red-l);color:var(--red)">${kind}</span>${reportPill(c)}${lab}</div>
+      <span class="pill big" style="background:var(--red-l);color:var(--red)">${kind}</span>${reportPill(c)}${lab}${triage}</div>
     <div class="status" style="margin:8px 0 4px">${esc(c.brand)} · lot ${esc(c.lot)} · SN ${esc(c.serial)} · ${esc(c.city)} · ${esc(c.created_at.slice(0, 16).replace('T', ' '))}</div>
     <ul class="reasons">${reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    ${evHtml}${srHtml}
     <h3>Agent action log</h3>
     <ol class="timeline">${timeline}</ol>
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
-      ${c.regulator_report.status === 'awaiting_approval' ? `<button class="btn-maroon" onclick="act('${c.case_id}','approve')">Approve report</button>` : ''}
+      ${rr.status === 'awaiting_approval' ? `<select class="regsel" onchange="chooseReg('${c.case_id}', this.value)">${Object.keys(REGS).filter((k) => drafts[k]).map((k) => `<option value="${k}" ${k === reg ? 'selected' : ''}>${REGS[k]}</option>`).join('')}</select>
+        <button class="btn-maroon" onclick="act('${c.case_id}','approve')">Approve report</button>` : ''}
       ${c.status !== 'sent_to_lab' && c.status !== 'cancelled' ? `<button class="btn-navy" onclick="act('${c.case_id}','lab')">Send to lab</button>` : ''}
       ${c.regulator_report.status === 'awaiting_approval' ? `<button class="btn-ghost" onclick="act('${c.case_id}','reject')">Reject</button>` : ''}
       <button class="btn-ghost" onclick="document.getElementById('draft').style.display='block'">View draft report</button>
     </div>
-    <pre id="draft" class="draft">${esc(c.regulator_report.draft)}</pre>`;
+    <pre id="draft" class="draft">${esc(drafts[reg] || rr.draft)}
+
+— drafted by ${esc(rr.drafted_by || 'template')}</pre>`;
 }
 
 // ------------------------------------------------------------------ refresh
 async function refresh() {
-  const [m, cases, events, reviews, sessions, hot] = await Promise.all([
-    get('/api/metrics'), get('/api/cases'), get('/api/events?limit=60'), get('/api/reviews'), get('/api/sessions'), get('/api/hotspots')]);
+  const [m, cases, events, reviews, sessions, hot, scans] = await Promise.all([
+    get('/api/metrics'), get('/api/cases'), get('/api/events?limit=60'), get('/api/reviews'), get('/api/sessions'),
+    get(`/api/hotspots?scope=${scope}`), get('/api/scans')]);
   lastEvents = events;
+  const byScan = Object.fromEntries(scans.map((s) => [s.scan_id, s]));
+  cases.forEach((c) => { c._scan = byScan[c.scan_id]; });
+  $('kTriage').textContent = m.avg_triage_minutes == null ? '–' : (m.avg_triage_minutes < 1 ? `${Math.round(m.avg_triage_minutes * 60)} s` : `${m.avg_triage_minutes} min`);
   $('kScans').textContent = m.scans;
   $('kSuspect').textContent = m.counterfeit ?? m.by_verdict.SUSPECT;
   $('kDiv').textContent = m.diversion ?? 0;
@@ -100,7 +167,7 @@ async function refresh() {
   $('kLat').textContent = m.avg_voice_latency_ms == null ? '–' : `${(m.avg_voice_latency_ms / 1000).toFixed(2)} s`;
   $('kCost').textContent = m.est_cost_per_scan_usd == null ? '–' : `$${m.est_cost_per_scan_usd}`;
   $('awaiting').textContent = m.awaiting_approval ? `${m.awaiting_approval} awaiting approval` : '';
-  drawMap(hot);
+  if (scope === 'global') drawWorld(hot); else drawMap(hot);
   const draft = document.getElementById('draft');
   if (!draft || draft.style.display !== 'block') renderCase(cases);
 
@@ -123,7 +190,11 @@ async function refresh() {
 
 function closeDraft() { const d = document.getElementById('draft'); if (d) d.style.display = 'none'; }
 function selectCase(id) { selectedCase = id; closeDraft(); tick(); }
-async function act(id, what) { await post(`/api/cases/${id}/${what}`, { by: 'investigator (demo)' }); closeDraft(); tick(); }
+async function act(id, what) {
+  await post(`/api/cases/${id}/${what}`, { by: 'investigator (demo)', regulator: regChoice[id] });
+  closeDraft(); tick();
+}
+function chooseReg(id, reg) { regChoice[id] = reg; const d = document.getElementById('draft'); const open = d && d.style.display === 'block'; closeDraft(); tick().then(() => { if (open) document.getElementById('draft').style.display = 'block'; }); }
 async function resolve(id) { await post(`/api/reviews/${id}/resolve`, { note: 'checked by reviewer' }); tick(); }
 
 $('askForm').addEventListener('submit', async (e) => {
@@ -144,6 +215,20 @@ document.querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click',
   $('quickResult').innerHTML = `<b>${esc(r.verdict)}</b> (${r.total_ms} ms): ${r.reasons.map(esc).join('; ')}`;
   tick();
 }));
+
+async function loadAgents() {
+  try {
+    const a = await get('/api/agents');
+    $('adkPill').textContent = a.adk ? 'Google ADK' : 'ADK off';
+    $('agents').innerHTML = a.agents.map((x) => `<div class="agent"><b>${esc(x.name)}</b><i>${esc(x.kind)}</i><span>${esc(x.role)}</span></div>`).join('') +
+      `<div class="sinks">${[['Gemini agents', a.gemini_agents ? a.agent_model : null], ['Firestore', a.cloud.store === 'firestore' ? 'on' : null],
+        ['Evidence bucket', a.cloud.evidence_bucket], ['BigQuery', a.cloud.bigquery], ['Pub/Sub', a.cloud.pubsub],
+        ['Vertex AI Search', a.cloud.vertex_search_engine], ['GS1 live API', a.cloud.gs1_live_api ? 'on' : null]]
+        .map(([k, v]) => `<span class="pill" style="background:${v ? 'var(--green-l)' : 'var(--light)'};color:${v ? 'var(--green)' : 'var(--grey)'}" title="${esc(v || 'not configured: in-memory / fallback')}">${k}${v ? ' ✓' : ' · off'}</span>`).join('')}</div>`;
+  } catch (e) { /* optional panel */ }
+}
+loadAgents();
+setInterval(loadAgents, 15000);
 
 async function tick() {
   try {

@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MediProof · Product Integrity Console</title>
-  <link rel="stylesheet" href="/static/style.css?v=5">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0f1b3d">
+  <link rel="icon" href="/static/icons/icon-192.png">
+  <link rel="stylesheet" href="/static/style.css?v=6">
 </head>
 <body>
 <div class="console">
@@ -35,13 +38,15 @@
       <div class="kpi"><b id="kLat" style="color:var(--green)">–</b><span>Avg voice response</span></div>
       <div class="kpi"><b id="kAuto">–</b><span>Automation rate</span></div>
       <div class="kpi"><b id="kCost">–</b><span>Est. cost per scan</span></div>
+      <div class="kpi"><b id="kTriage">–</b><span>Avg triage time</span></div>
     </div>
 
     <div class="hero">
       <div class="card mapcard">
-        <h2>Hotspots &bull; India</h2>
+        <h2 class="row" style="justify-content:space-between">Hotspots
+          <span class="seg"><button id="vIndia" class="on" onclick="setScope('india')">India</button><button id="vGlobal" onclick="setScope('global')">Global</button></span></h2>
         <svg id="map" viewBox="0 0 400 430" preserveAspectRatio="xMidYMid meet"></svg>
-        <div class="legend"><i style="background:var(--red)"></i>Suspected counterfeit <i style="background:#e37400"></i>Diversion <i style="background:var(--green)"></i>Matches records <i style="background:#9aa0a6"></i>Uncertain</div>
+        <div class="legend"><i style="background:var(--red)"></i>Suspected counterfeit <i style="background:#e37400"></i>Diversion <i style="background:var(--green)"></i>Matches records <i style="background:#9aa0a6"></i>Uncertain<span id="flowLegend" style="display:none;color:#e37400;font-weight:700"> &nbsp;- - &rarr; Diversion route: intended market to where found</span></div>
       </div>
       <div class="card casecard" id="casePanel"><h2>Case</h2><div class="status">No cases yet. Scan a suspect pack in the field app.</div></div>
     </div>
@@ -63,6 +68,7 @@
         </div>
       </div>
       <div>
+        <div class="card"><h2>Agent team <span class="pill" id="adkPill" style="background:var(--light);color:var(--navy)"></span></h2><div id="agents"></div></div>
         <div class="card"><h2>Live action log</h2><div id="events"></div></div>
         <div class="card">
           <h2>Voice sessions (metered)</h2>
@@ -71,9 +77,9 @@
         </div>
       </div>
     </div>
-    <div class="status" style="font-size:11px;text-align:center;margin:6px 0 18px">Prototype · fictional brand and mock company records · MediProof flags suspicion only; a lab and an investigator decide · stylised map</div>
+    <div class="status" style="font-size:11px;text-align:center;margin:6px 0 18px">Prototype · fictional brand and mock company records · MediProof flags suspicion only; a lab and an investigator decide · stylised maps</div>
   </main>
 </div>
-<script src="/static/console.js?v=6"></script>
+<script src="/static/console.js?v=7"></script>
 </body>
 </html>
