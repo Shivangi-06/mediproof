@@ -42,8 +42,8 @@ def console():
     return FileResponse(STATIC / "console.html")
 
 
-@app.get("/healthz")
-def healthz():
+@app.get("/api/health")  # not /healthz: Cloud Run reserves paths ending in "z"
+def health():
     return {"ok": True, "model": MODEL, "time": now_iso()}
 
 

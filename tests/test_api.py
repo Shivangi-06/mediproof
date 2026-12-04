@@ -11,7 +11,7 @@ def setup_function():
 
 
 def test_pages_and_health():
-    assert client.get("/healthz").json()["ok"]
+    assert client.get("/api/health").json()["ok"]
     assert "MediProof" in client.get("/").text
     assert "Integrity Console" in client.get("/console").text
 

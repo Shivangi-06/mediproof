@@ -17,7 +17,7 @@ function statusPill(c) {
 
 async function refresh() {
   const [m, cases, events, reviews, sessions, cfg] = await Promise.all([
-    get('/api/metrics'), get('/api/cases'), get('/api/events?limit=40'), get('/api/reviews'), get('/api/sessions'), get('/healthz')]);
+    get('/api/metrics'), get('/api/cases'), get('/api/events?limit=40'), get('/api/reviews'), get('/api/sessions'), get('/api/health')]);
   $('modelPill').textContent = cfg.model;
   $('kScans').textContent = m.scans;
   $('kSuspect').textContent = m.by_verdict.SUSPECT;
