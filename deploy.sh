@@ -10,11 +10,18 @@ SERVICE="mediproof"
 gcloud config set project "$PROJECT_ID"
 gcloud services enable run.googleapis.com aiplatform.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
 
-# Let the Cloud Run runtime service account call Gemini on Vertex AI
+# New projects: the default compute service account builds the container (Cloud Build) and runs the
+# service (Cloud Run), so it needs build permissions plus permission to call Gemini on Vertex AI.
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
 SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" \
-  --role="roles/aiplatform.user" --condition=None >/dev/null
+for ROLE in roles/cloudbuild.builds.builder roles/serviceusage.serviceUsageConsumer \
+            roles/storage.objectAdmin roles/artifactregistry.writer roles/logging.logWriter \
+            roles/run.builder roles/aiplatform.user; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${SA}" \
+    --role="$ROLE" --condition=None --quiet >/dev/null
+done
+echo "Permissions granted. Waiting 60 s for them to take effect..."
+sleep 60
 
 gcloud run deploy "$SERVICE" \
   --source . \
