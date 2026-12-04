@@ -155,17 +155,50 @@ async function toggleCam() {
     const data = canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
     ws.send(JSON.stringify({ type: 'image', data }));
   }, 1000);
-  if (detector) {
-    qrTimer = setInterval(async () => {
-      if (!v.videoWidth) return;
-      try {
+  startQrLoop(v);
+}
+
+// QR / DataMatrix reading: native BarcodeDetector where available (Chrome on Android / macOS),
+// otherwise the bundled jsQR decoder (works in any browser, including Chrome on Windows).
+function startQrLoop(v) {
+  const qc = document.createElement('canvas');
+  const qctx = qc.getContext('2d', { willReadFrequently: true });
+  let busy = false;
+  log(`QR reader: ${detector ? 'native' : (window.jsQR ? 'jsQR' : 'unavailable')}`);
+  qrTimer = setInterval(async () => {
+    if (busy || !v.videoWidth) return;
+    busy = true;
+    try {
+      let raw = null;
+      if (detector) {
         const codes = await detector.detect(v);
-        if (codes.length && codes[0].rawValue && codes[0].rawValue !== lastQR) {
-          lastQR = codes[0].rawValue; sendCode(lastQR);
-        }
-      } catch (e) {}
-    }, 700);
+        if (codes.length) raw = codes[0].rawValue;
+      }
+      if (!raw && window.jsQR) {
+        const w = Math.min(1024, v.videoWidth), h = Math.round((v.videoHeight / v.videoWidth) * w);
+        qc.width = w; qc.height = h;
+        qctx.drawImage(v, 0, 0, w, h);
+        const img = qctx.getImageData(0, 0, w, h);
+        const res = window.jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' });
+        if (res && res.data) raw = res.data;
+      }
+      if (raw) onCodeSeen(raw);
+    } catch (e) { /* keep scanning */ } finally { busy = false; }
+  }, 400);
+}
+
+function onCodeSeen(raw) {
+  const t = $('qrToast');
+  if (!live || !ws) {
+    t.style.display = 'block'; t.textContent = 'QR code seen. Press Start to check it.';
+    setTimeout(() => (t.style.display = 'none'), 3000);
+    return;
   }
+  if (raw === lastQR) return;
+  lastQR = raw;
+  t.style.display = 'block'; t.textContent = 'QR code read, checking…';
+  sendCode(raw);
+  setTimeout(() => { if (lastQR === raw) lastQR = ''; }, 20000); // allow re-scan of the same pack later
 }
 
 function sendCode(raw) {
