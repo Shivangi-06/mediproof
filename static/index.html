@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MediProof field app</title>
-  <link rel="stylesheet" href="/static/style.css?v=7">
+  <link rel="stylesheet" href="/static/style.css?v=8">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f1b3d">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,8 +17,12 @@
     <span style="font-size:20px">&#128737;</span>
     <h1>MediProof</h1>
     <span class="pill lat" id="lat">-- ms</span>
-    <span class="pill" style="background:var(--maroon)">Hinglish</span>
+    <a class="console-btn" href="/console" target="_blank" rel="noopener" title="Open the investigator console in a new tab">Console &#8599;</a>
   </header>
+  <div class="tour">
+    <b>How to try it:</b> 1) tap a sample pack below, 2) answer the agent ("yes"), 3) open the
+    <a href="/console" target="_blank" rel="noopener">Investigator console</a> to see the case, evidence and approval appear live.
+  </div>
 
   <div class="controls">
     <select id="city"></select>
@@ -54,6 +58,6 @@
   <footer class="note">Prototype. Fictional brands and mock company records. MediProof flags suspicion only; a lab and a human investigator decide. <a href="/console">Open investigator console</a></footer>
 </div>
 <script src="/static/vendor/jsQR.js"></script>
-<script src="/static/field.js?v=5"></script>
+<script src="/static/field.js?v=6"></script>
 </body>
 </html>

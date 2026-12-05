@@ -10,7 +10,14 @@ async function init() {
   const cfg = await (await fetch('/api/config')).json();
   for (const c of cfg.cities) $('city').add(new Option(c, c));
   if (cfg.code_required) $('code').style.display = '';
-  $('code').value = new URLSearchParams(location.search).get('code') || '';
+  // remember the demo code so links between the console and the field app keep working
+  let saved = '';
+  try { saved = localStorage.getItem('mp_code') || ''; } catch (e) { /* storage unavailable */ }
+  const fromUrl = new URLSearchParams(location.search).get('code') || '';
+  $('code').value = fromUrl || saved;
+  if (fromUrl) { try { localStorage.setItem('mp_code', fromUrl); } catch (e) { /* ignore */ } }
+  if ($('code').value) $('code').style.display = 'none';
+  $('code').addEventListener('change', () => { try { localStorage.setItem('mp_code', $('code').value.trim()); } catch (e) { /* ignore */ } });
   if ('BarcodeDetector' in window) {
     try { detector = new BarcodeDetector({ formats: ['qr_code', 'data_matrix'] }); } catch (e) { detector = null; }
   }

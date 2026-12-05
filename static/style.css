@@ -140,3 +140,8 @@ th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--ligh
 .samples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--grey); margin: 6px 0 2px; padding: 0 16px; }
 .samples button { border: 1px solid #c9d2e3; background: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; color: var(--navy); cursor: pointer; }
 .samples button:hover { background: var(--light); }
+
+.console-btn { margin-left: auto; background: #fff; color: var(--navy); font-weight: 700; font-size: 13px; padding: 6px 12px; border-radius: 999px; text-decoration: none; white-space: nowrap; }
+.console-btn:hover { background: var(--light); }
+.tour { margin: 10px 16px 0; padding: 10px 12px; border-radius: 12px; background: #fdf1f4; color: var(--ink, #1f2937); font-size: 12.5px; line-height: 1.45; border: 1px solid #f3c6d2; }
+.tour a { color: var(--maroon); font-weight: 700; }
