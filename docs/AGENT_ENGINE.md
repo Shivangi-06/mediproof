@@ -1,7 +1,7 @@
 # Investigator agent on Vertex AI Agent Engine + Gemini Enterprise
 
 The console's **Ask Gemini** box runs `investigator_agent`, an ADK `LlmAgent` with tools
-(list cases, get a case, recent scans, city hotspots, intel search). The same agent is packaged in
+(list cases, get a case, recent scans, city hotspots, intel search, KPIs; and, only when the investigator asks, read a draft, approve a report, send a sample to the lab). The same agent is packaged in
 `agent_engine/mediproof_investigator/` so a brand-protection team can use it from Agent Engine or the
 Gemini Enterprise app. Its tools read the live MediProof service over HTTPS.
 
@@ -13,6 +13,8 @@ adk web agent_engine          # open the dev UI, pick mediproof_investigator
 ```
 
 ## 2. Deploy to Agent Engine (Cloud Shell)
+
+One command does all of it: `./scripts/deploy_agent_engine.sh`. Manual steps:
 ```bash
 cd ~/mediproof
 cp agent_engine/mediproof_investigator/.env.example agent_engine/mediproof_investigator/.env
