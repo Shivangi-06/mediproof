@@ -42,8 +42,7 @@ V=$(echo "$R" | js 'd["verdict"]'); E=$(echo "$R" | js 'd.get("engine")'); T=$(e
 [[ "$E" == adk:* ]] && ok "checks ran as ADK ParallelAgent ($E)" || bad "engine: $E"
 sleep 8
 A=$(curl -s "$URL/api/agents")
-[ "$(echo "$A" | js 'd["cloud"]["bigquery_rows"] > 0')" = "True" ] && ok "BigQuery streaming (rows since start: $(echo "$A" | js 'd["cloud"]["bigquery_rows"]'))" || bad "BigQuery rows = 0"
-[ "$(echo "$A" | js 'd["cloud"]["pubsub_messages"] > 0')" = "True" ] && ok "Pub/Sub alerts (messages since start: $(echo "$A" | js 'd["cloud"]["pubsub_messages"]'))" || bad "Pub/Sub messages = 0"
+echo "  INFO  instance counters: bigquery_rows=$(echo "$A" | js 'd["cloud"]["bigquery_rows"]'), pubsub_messages=$(echo "$A" | js 'd["cloud"]["pubsub_messages"]') (per instance; the real proof is the BigQuery and Pub/Sub checks below)"
 LE=$(echo "$A" | js 'd["cloud"]["last_error"]'); [ "$LE" = "None" ] && ok "no cloud errors" || bad "last_error: $LE"
 
 echo "== Vertex AI Search and Ask Gemini (investigator agent)"
@@ -79,9 +78,14 @@ ROLES=$(gcloud projects get-iam-policy "$P" --flatten="bindings[].members" \
   --filter="bindings.members:service-${N}@gcp-sa-discoveryengine.iam.gserviceaccount.com" --format='value(bindings.role)' 2>/dev/null)
 echo "$ROLES" | grep -q "roles/aiplatform.user" && ok "Gemini Enterprise can call Agent Engine (Discovery Engine SA has Vertex AI User)" \
   || bad "Discovery Engine service account lacks roles/aiplatform.user: rerun ./scripts/deploy_agent_engine.sh"
-APPS=$(curl -s -H "Authorization: Bearer $TOKEN" -H "X-Goog-User-Project: $P" \
-  "https://discoveryengine.googleapis.com/v1/projects/$P/locations/global/collections/default_collection/engines" \
-  | js '", ".join(x.get("displayName","") for x in d.get("engines",[]))')
+APPS=""
+for LOC in global us eu; do
+  HOST=discoveryengine.googleapis.com; [ "$LOC" != global ] && HOST=$LOC-discoveryengine.googleapis.com
+  A2=$(curl -s -H "Authorization: Bearer $TOKEN" -H "X-Goog-User-Project: $P" \
+    "https://$HOST/v1/projects/$P/locations/$LOC/collections/default_collection/engines" \
+    | js '", ".join(x.get("displayName","") for x in d.get("engines",[]))')
+  [ -n "$A2" ] && APPS="$APPS [$LOC] $A2"
+done
 echo "  INFO  Gemini Enterprise / search apps in this project: ${APPS:-none found}"
 echo "  CHECK Open the Gemini Enterprise web app, pick 'MediProof Investigator' and ask: Which open cases are diversion?"
 
