@@ -202,6 +202,8 @@ def send_to_lab(case_id: str):
 def get_evidence(scan_id: str, kind: str):
     if kind not in ("photo", "audio"):
         raise HTTPException(404, "unknown evidence kind")
+    if not store.get_scan(scan_id):  # only evidence of scans that still exist (deleted data stays deleted)
+        raise HTTPException(404, "no evidence saved for this scan")
     hit = evidence.get(scan_id, kind)
     if not hit:
         raise HTTPException(404, "no evidence saved for this scan")

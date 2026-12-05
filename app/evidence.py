@@ -109,5 +109,14 @@ def get(scan_id: str, kind: str) -> tuple[bytes, str] | None:
 
 
 def reset():
+    """Forget all evidence: in memory and, when a bucket is configured, every object under evidence/."""
     _memory.clear()
     _index.clear()
+    _frames.clear()
+    _audio.clear()
+    if BUCKET:
+        try:
+            for blob in _bucket().client.list_blobs(BUCKET, prefix="evidence/"):
+                blob.delete()
+        except Exception as exc:
+            log.warning("evidence delete failed: %s", exc)
