@@ -2,7 +2,11 @@
 # Deploy the MediProof investigator agent to Vertex AI Agent Engine and let Gemini Enterprise call it.
 # Usage (Cloud Shell, repo root):  ./scripts/deploy_agent_engine.sh
 set -euo pipefail
-P=$(gcloud config get-value project)
+P=$(gcloud config get-value project 2>/dev/null)
+if [ -z "$P" ] || ! gcloud projects describe "$P" >/dev/null 2>&1; then
+  echo "ERROR: no usable project set. Run: gcloud projects list   then   gcloud config set project <PROJECT_ID>"
+  exit 1
+fi
 N=$(gcloud projects describe "$P" --format='value(projectNumber)')
 URL=$(gcloud run services describe mediproof --region us-central1 --format='value(status.url)')
 echo "Project $P · MediProof API $URL"

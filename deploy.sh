@@ -7,6 +7,11 @@ DEMO_CODE="${2:-mediproof2026}"
 REGION="us-central1"
 SERVICE="mediproof"
 
+if [ "$PROJECT_ID" = "mediproof2026" ] || ! gcloud projects describe "$PROJECT_ID" >/dev/null 2>&1; then
+  echo "ERROR: '$PROJECT_ID' is not a Google Cloud project you can use. Find yours with: gcloud projects list"
+  echo "Then run: gcloud config set project <PROJECT_ID>   and   ./deploy.sh <PROJECT_ID> mediproof2026"
+  exit 1
+fi
 gcloud config set project "$PROJECT_ID"
 gcloud services enable run.googleapis.com aiplatform.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
 
