@@ -136,3 +136,7 @@ th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--ligh
 .sinks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+
+.samples { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--grey); margin: 6px 0 2px; padding: 0 16px; }
+.samples button { border: 1px solid #c9d2e3; background: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.samples button:hover { background: var(--light); }

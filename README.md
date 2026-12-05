@@ -13,6 +13,35 @@ cases with evidence; any report to a regulator waits for a human investigator's 
 
 ---
 
+## Try it in 2 minutes (for judges)
+
+| | |
+|---|---|
+| **Field app** (phone or laptop, allow mic) | https://mediproof-686618596954.us-central1.run.app/?code=mediproof2026 |
+| **Investigator console** | https://mediproof-686618596954.us-central1.run.app/console |
+| **Demo video** | see the submission form |
+
+1. Open the field app and tap **B · Copied serial** (no printed pack needed; it sends the same GS1 code that is on
+   `demo/labels.pdf`). The agent reads the lot and serial back. Say **"yes"**.
+2. It answers in about a second: *suspected copy, this serial was already sold in Chennai*. Say **"yes, open a case"**.
+3. In the console: the case appears with photo, audio and the agents' log; pick a regulator, **View draft**, **Approve**.
+4. Tap **C · Export lot** for a diversion (a Kenya-only lot found in India), then **Global** on the console map.
+5. Ask the console: *"Which open cases are diversion?"*. The same investigator agent runs in **Gemini Enterprise**
+   (Agent Engine), where it can also show drafts, approve reports and request lab tests on request.
+
+No mic? Type in the box at the bottom of the field app instead.
+
+### How it maps to the judging criteria
+
+| Criterion | Where to look |
+|---|---|
+| Use case and business impact | Real problem (WHO: ~1 in 10 medicines in LMICs substandard or falsified); buyer = pharma brand-protection teams; ₹5–10 per check vs ≈ ₹1.1 cost; `docs/UNIT_ECONOMICS.md` |
+| Gemini Enterprise and agentic design | Gemini 3.8 Live voice + vision agent; 5 ADK agents (`app/agents.py`); investigator agent on Agent Engine registered in Gemini Enterprise with read + act tools (`agent_engine/`); Vertex AI Search intel |
+| Product quality and execution | Live on Cloud Run; Firestore, Cloud Storage, BigQuery, Pub/Sub, Secret Manager; 28 tests; `GET /api/agents` shows every service |
+| Innovation and presentation | Voice + camera read-back, parallel record checks in ~4 ms, photo second-read, counterfeit vs diversion split, human approval before any report |
+
+---
+
 ## What it does
 
 | Step | What happens | Where in the code |

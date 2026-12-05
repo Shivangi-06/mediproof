@@ -4,6 +4,7 @@ let ws = null, micCtx = null, playCtx = null, player = null, micStream = null, c
 let frameTimer = null, qrTimer = null, detector = null, lastQR = '', currentBubble = null, currentRole = null;
 let live = false;
 let pendingText = null;
+let pendingCode = null;
 
 async function init() {
   const cfg = await (await fetch('/api/config')).json();
@@ -100,6 +101,7 @@ function handle(m) {
       sysNote(micStream ? 'Speak in Hindi, Hinglish, Tamil or English. You can interrupt any time, or type below.'
                         : 'Type in Hindi, Hinglish, Tamil or English. Replies are spoken and shown here.');
       if (pendingText) { sendTyped(pendingText); pendingText = null; }
+      if (pendingCode) { sendCode(pendingCode); pendingCode = null; }
       break;
     case 'transcript': bubble(m.role, m.text); break;
     case 'interrupted': player.port.postMessage('clear'); log('barge-in: agent stopped speaking', '#b05a00'); currentRole = null; break;
@@ -210,6 +212,20 @@ function sendCode(raw) {
 $('micBtn').onclick = () => (live ? stop() : start());
 $('camBtn').onclick = toggleCam;
 $('pasteBtn').onclick = () => { const raw = prompt('Paste QR / DataMatrix text'); if (raw) sendCode(raw.trim()); };
+// Sample packs: the same GS1 Digital Link codes printed on demo/labels.pdf, so anyone can try the flow without a printer.
+const SAMPLES = {
+  A: 'https://id.mediproof.example/01/08901234567012/10/OX2291/21/A7K9P2M4?17=270930',
+  B: 'https://id.mediproof.example/01/08901234567012/10/OX2291/21/5H7Q88K2?17=270930',
+  C: 'https://id.mediproof.example/01/08901234567012/10/OX2219/21/B3N8Q1R6?17=270731',
+};
+document.querySelectorAll('.samples button').forEach((b) => {
+  b.onclick = () => {
+    const raw = SAMPLES[b.dataset.pack];
+    log(`sample pack ${b.dataset.pack} scanned`);
+    if (ws && live) { sendCode(raw); return; }
+    pendingCode = raw; if (!ws) start();
+  };
+});
 function sendTyped(t) {
   ws.send(JSON.stringify({ type: 'text', text: t })); bubble('user', t); currentRole = null;
 }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MediProof field app</title>
-  <link rel="stylesheet" href="/static/style.css?v=6">
+  <link rel="stylesheet" href="/static/style.css?v=7">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f1b3d">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -25,6 +25,9 @@
     <input id="code" placeholder="Demo code" size="9" style="display:none">
     <button class="btn-ghost" id="camBtn">Camera off</button>
     <button class="btn-ghost" id="pasteBtn" title="Paste a QR / DataMatrix text">Paste code</button>
+  </div>
+  <div class="samples">No pack to hand? Try a sample:
+    <button data-pack="A">A · Genuine</button><button data-pack="B">B · Copied serial</button><button data-pack="C">C · Export lot</button>
   </div>
 
   <div class="cam">
@@ -51,6 +54,6 @@
   <footer class="note">Prototype. Fictional brands and mock company records. MediProof flags suspicion only; a lab and a human investigator decide. <a href="/console">Open investigator console</a></footer>
 </div>
 <script src="/static/vendor/jsQR.js"></script>
-<script src="/static/field.js?v=4"></script>
+<script src="/static/field.js?v=5"></script>
 </body>
 </html>
